@@ -1,5 +1,6 @@
 """Run against the Node server with Python Playwright installed."""
 import os
+from uuid import uuid4
 
 from playwright.sync_api import sync_playwright
 
@@ -29,36 +30,51 @@ window.addEventListener('DOMContentLoaded', () => {
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=["--enable-unsafe-swiftshader"])
     errors = []
-    def start(name, invite=""):
+    def open_menu():
         ctx = browser.new_context(viewport={"width": 1280, "height": 870})
         ctx.add_init_script(INIT)
         page = ctx.new_page()
         page.on("pageerror", lambda error: errors.append(error.stack))
         page.on("console", lambda message: print(message.text, flush=True) if "Game load failed" in message.text else None)
-        page.goto(URL + invite, timeout=60000)
-        page.get_by_role("button", name="Start New Collection", exact=True).click()
-        page.locator("#collection-name").fill(name)
-        page.select_option("#difficulty", "easy")
-        page.get_by_role("button", name="Create Collection", exact=True).click()
-        page.wait_for_function("!!window.activeNurseryGame?.multiplayer")
-        page.get_by_role("button", name="Join invited room" if invite else "Multiplayer", exact=True).click()
-        page.get_by_label("Player name").fill(name)
-        page.wait_for_function("activeNurseryGame.multiplayer.socket.connected")
+        page.goto(URL, timeout=60000)
         return page
 
-    host = start("Rowan")
-    host.get_by_label("Room name").fill("Fern Garden")
+    host = open_menu()
+    friend = open_menu()
+    room_name = "Fern Garden test " + uuid4().hex[:6]
+    live_servers = friend.get_by_role("region", name="Live servers")
+    live_servers.wait_for()
+    host.get_by_role("button", name="Start New Collection", exact=True).click()
+    host.locator("#collection-name").fill("Rowan")
+    host.select_option("#difficulty", "easy")
+    host.get_by_role("button", name="Create Collection", exact=True).click()
+    host.wait_for_function("!!window.activeNurseryGame?.multiplayer")
+    host.get_by_role("button", name="Multiplayer", exact=True).click()
+    host.get_by_role("dialog", name="Multiplayer").get_by_label("Player name").fill("Rowan")
+    host.wait_for_function("activeNurseryGame.multiplayer.socket.connected")
+    host.get_by_label("Room name").fill(room_name)
+    host.get_by_label("List this room publicly").check()
     host.get_by_role("button", name="Create room").click()
-    host.wait_for_function("!!window.activeNurseryGame?.multiplayer.room")
+    host.wait_for_function("!!activeNurseryGame.multiplayer.room")
     code = host.evaluate("activeNurseryGame.multiplayer.room.code")
-    friend = start("Casey", "?room=" + code)
-    assert friend.get_by_label("Room code").input_value() == code
-    friend.get_by_role("button", name="Join room").click()
+
+    live_servers.get_by_role("button", name="Join " + room_name).wait_for()
+    assert live_servers.get_by_text("1 of 12 players").is_visible()
+    live_servers.get_by_label("Player name").fill("Casey")
+    live_servers.get_by_role("button", name="Join " + room_name).click()
+    friend.wait_for_function(
+        "(code) => window.activeNurseryGame?.multiplayer?.room?.code === code "
+        "&& !activeNurseryGame.multiplayer.open",
+        arg=code,
+    )
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
     host.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
+    friend.get_by_role("button", name="Room " + code).click()
+    print("PASS a public room appears live and joins from the main menu", flush=True)
+
     host.get_by_label("Message").fill("Meet at the greenhouse")
     host.get_by_role("button", name="Send", exact=True).click()
-    assert friend.get_by_role("log").get_by_text("Meet at the greenhouse", exact=False).is_visible()
+    friend.get_by_role("log").get_by_text("Meet at the greenhouse", exact=False).wait_for()
     friend.get_by_role("button", name="Close multiplayer").click()
     host.get_by_role("button", name="Close multiplayer").click()
 
@@ -75,7 +91,7 @@ with sync_playwright() as playwright:
     friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].avatar.root.position.z < 7.2")
     assert abs(host.evaluate("activeNurseryGame.multiplayer.roomSeconds(performance.now())") -
                friend.evaluate("activeNurseryGame.multiplayer.roomSeconds(performance.now())")) < 2
-    print("PASS invite code, named avatars, chat, walking and shared room time", flush=True)
+    print("PASS named avatars, chat, walking and shared room time", flush=True)
 
     assert host.evaluate("""() => {
         const d=activeNurseryGame.city.neighborhood.driving;
@@ -95,6 +111,36 @@ with sync_playwright() as playwright:
     }""")
     print("PASS a second browser receives and renders the moving vehicle", flush=True)
     host.evaluate("activeNurseryGame.city.neighborhood.driving.exit()")
+    friend.wait_for_function("""() => {
+        const peer=[...activeNurseryGame.multiplayer.peers.values()][0];
+        return !peer.state.driving && peer.car?.label.visible;
+    }""")
+    assert friend.evaluate("""() => {
+        const game=activeNurseryGame, peer=[...game.multiplayer.peers.values()][0];
+        const vehicle=peer.car.model, neighborhood=game.city.neighborhood, driving=neighborhood.driving;
+        const ownCar=driving.car;
+        const canBorrow=driving.borrow(vehicle,0,()=>{});
+        const consideredForPlanting=game.seeds.surfaceCandidates().some(mesh=>{
+            for(let object=mesh;object;object=object.parent)if(object===vehicle.root)return true;
+            return false;
+        });
+        const canDrag=neighborhood.admin.entities('surface').some(({root})=>root===vehicle.root);
+        return vehicle.root.userData.remotePlayerId===peer.id&&!canBorrow&&!consideredForPlanting&&!canDrag&&
+            driving.car===ownCar&&!driving.driving;
+    }""")
+    host.evaluate("""() => {
+        const game=activeNurseryGame, model=game.market.makePlant('hamata');
+        model.userData.pottedPlant.userData.owned=true;
+        game.scene.add(model);model.position.set(92,0,62);game.market.placedPots.push(model);
+    }""")
+    assert friend.evaluate("""() => {
+        const game=activeNurseryGame;
+        game.camera.position.set(92,2,64);game.camera.lookAt(92,.5,62);
+        return !game.market.grabPlacedPlant()&&!game.market.held;
+    }""")
+    assert host.evaluate("""activeNurseryGame.market.placedPots.some(pot=>
+        pot.position.x===92&&pot.position.z===62&&pot.userData.pottedPlant.userData.owned)""")
+    print("PASS remote cars stay read-only and another player cannot take the owner's plant", flush=True)
     host.keyboard.press("j")
     host.get_by_role("button", name="Leave room").click()
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 0")

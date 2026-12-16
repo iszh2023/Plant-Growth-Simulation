@@ -57,6 +57,10 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     const host = await connect();
     const friend = await connect();
     const visitor = await connect();
+    const directory = await connect();
+    const emptyDirectory = receive(directory, 'rooms:updated');
+    directory.emit('rooms:subscribe');
+    assert.deepEqual(await emptyDirectory, []);
     const created = await request(host, 'room:create', { nickname: ' Rowan ', name: 'Fern Garden' });
     assert.equal(created.room.name, 'Fern Garden');
     assert.match(created.room.code, /^[0-9A-F]{10}$/);
@@ -67,7 +71,9 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.equal(joined.room.count, 2);
     assert.equal(joined.players[0].nickname, 'Rowan');
     assert.equal((await joinedNotice).nickname, 'Casey');
+    const listed = receive(directory, 'rooms:updated');
     const publicRoom = await request(visitor, 'room:create', { nickname: 'Visitor', name: 'Park', public: true });
+    assert.deepEqual(await listed, [publicRoom.room]);
     assert.deepEqual((await request(host, 'rooms:list')).map(room => room.code), [publicRoom.room.code]);
 
     let receivedByOtherRoom = 0;
@@ -83,7 +89,9 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
         layer: 'lower', position: [12, -19, -31], heading: Math.PI, driving: true,
         car: { layer: 'lower', position: [9, -21, -31], heading: -1, pitch: .2, style: 'mustang', paint: '#e16060', size: 'large' }
     });
-    const car = (await driving).state;
+    const carUpdate = await driving;
+    const car = carUpdate.state;
+    assert.equal(carUpdate.id, host.id);
     assert.equal(car.driving, true);
     assert.deepEqual(car.car, {
         layer: 'lower', position: [9, -21, -31], heading: -1, pitch: .19999999999999998,
@@ -95,6 +103,28 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.deepEqual(await message, { nickname: 'Rowan', text: 'Meet at the café!' });
     assert.equal(await request(host, 'room:chat', 'Too soon'), false);
     assert.equal(receivedByOtherRoom, 0);
+
+    const spoofed = receive(host, 'player:update');
+    friend.emit('player:update', {
+        id: host.id, layer: 'surface', position: [5, 0, 2], heading: 0,
+        car: { ownerId: host.id, layer: 'surface', position: [8, 0, 5] },
+        inventory: { plants: ['hamata'] }, droppedItems: ['shovel']
+    });
+    const update = await spoofed;
+    assert.equal(update.id, friend.id);
+    assert.equal(update.state.car.ownerId, undefined);
+    assert.equal(update.state.inventory, undefined);
+    assert.equal(update.state.droppedItems, undefined);
+
+    const publicJoin = receive(directory, 'rooms:updated');
+    await request(directory, 'room:join', { nickname: 'Newcomer', code: publicRoom.room.code });
+    assert.deepEqual(await publicJoin, [{ ...publicRoom.room, count: 2 }]);
+    const publicLeave = receive(directory, 'rooms:updated');
+    visitor.disconnect();
+    assert.deepEqual(await publicLeave, [publicRoom.room]);
+    const publicClose = receive(directory, 'rooms:updated');
+    directory.emit('room:leave');
+    assert.deepEqual(await publicClose, []);
 
     const away = receive(friend, 'player:update');
     host.emit('player:away');

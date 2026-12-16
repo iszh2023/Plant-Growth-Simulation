@@ -9,9 +9,9 @@ npm ci
 npm start
 ```
 
-Open [City Life Sim](http://localhost:3000/). Start the game or load a collection, then open **Multiplayer** or press **J**. Enter a player name and create a room. Copy its invite link or send the room code to your friends. Turn on **List this room publicly** if you want it to show up in the room list. To test locally, open the invite in a second browser profile or private window.
+Open [City Life Sim](http://localhost:3000/). Start the game or load a collection, then open **Multiplayer** or press **J**. Enter a player name and create a room. Copy its invite link or send the room code to your friends. Turn on **List this room publicly** to make the room appear under **Live servers** on the main menu. Players can join a listed room there by entering their name and clicking **Join**. To test locally, open the invite in a second browser profile or private window.
 
-Rooms share player movement, each player’s car, chat, and the day/night view. Collections, coins, plants, NPCs, and traffic continue to run in each browser. Room codes last for up to ten minutes after the last player leaves and reset if the server restarts.
+Rooms share player movement, each player’s car, chat, and the day/night view. Each player retains control of their car and keeps their collections, coins, plants, and belongings in their own browser. NPCs and traffic run locally. Room codes last for up to ten minutes after the last player leaves and reset if the server restarts.
 
 Existing local installations with `serve_local.py` can still use that launcher on port 5500 for solo play. Browser collections are saved separately for each site and port.
 

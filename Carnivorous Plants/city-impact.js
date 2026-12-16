@@ -60,7 +60,7 @@ class CityImpact {
             const glass=Boolean(traits?.breakableGlass);
             let object,vehicleBlocker;
             for(let node=mesh;node;node=node.parent){
-                if(node===camera||node===this.effects||node.userData.batActor||node.userData.batFlying||!glass&&node.userData.batVehicle)return;
+                if(node===camera||node===this.effects||node.userData.remotePlayerId||node.userData.batActor||node.userData.batFlying||!glass&&node.userData.batVehicle)return;
                 object??=loose.get(node)??this.surface.impactObjects.get(node);
                 if(node.userData.batVehicle)vehicleBlocker=node.impactBlocker;
             }

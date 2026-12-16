@@ -138,7 +138,8 @@ class CityMultiplayer {
 
     listen() {
         this.socket.on('connect', () => {
-            if (this.joined) this.enterRoom('room:join', this.joined, true);
+            if (this.pendingMenuJoin) this.completeMenuJoin();
+            else if (this.joined) this.enterRoom('room:join', this.joined, { reconnect: true });
             else {
                 this.status.textContent = 'Create a room or join friends with a room code.';
                 if (this.open) this.refreshRooms();
@@ -175,13 +176,27 @@ class CityMultiplayer {
         });
     }
 
-    enterRoom(event, values, reconnect = false) {
+    joinFromMenu(code, nickname) {
+        this.nickname.value = nickname;
+        this.code.value = code;
+        this.pendingMenuJoin = { code, nickname };
+        this.openPanel();
+        if (this.socket.connected) this.completeMenuJoin();
+    }
+
+    completeMenuJoin() {
+        const values = this.pendingMenuJoin;
+        this.pendingMenuJoin = null;
+        this.enterRoom('room:join', values, { fromMenu: true });
+    }
+
+    enterRoom(event, values, { reconnect = false, fromMenu = false } = {}) {
         if (!this.socket.connected) {
             this.status.textContent = 'Connecting to multiplayer…';
             this.socket.connect();
             return;
         }
-        const nickname = (reconnect ? values.nickname : this.nickname.value).trim();
+        const nickname = (values.nickname ?? this.nickname.value).trim();
         if (!nickname) {
             this.status.textContent = 'Enter a player name.';
             this.nickname.focus();
@@ -211,6 +226,7 @@ class CityMultiplayer {
             try { localStorage.setItem('city-multiplayer-name', nickname); } catch {}
             this.status.textContent = 'Connected.';
             this.renderRoom();
+            if (fromMenu) this.close(false);
         });
     }
 
@@ -292,13 +308,14 @@ class CityMultiplayer {
             0x47392d, [0x5e8a81, 0x786786, 0x567994, 0xaa684b, 0x9c8849][seed % 5], 1.76, seed);
         this.rig.allPeople.delete(avatar);
         avatar.root.name = player.nickname;
+        avatar.root.userData.remotePlayerId = player.id;
         avatar.root.visible = false;
 
         const label = this.nameplate(player.nickname);
         avatar.root.add(label);
         label.position.y = 2.13;
         this.peers.set(player.id, {
-            nickname: player.nickname, state: player.state, chosenLayer: null, avatar, label, car: null
+            id: player.id, nickname: player.nickname, state: player.state, chosenLayer: null, avatar, label, car: null
         });
     }
 
@@ -320,8 +337,9 @@ class CityMultiplayer {
         return label;
     }
 
-    makeCar(style) {
+    makeCar(style, owner, nickname) {
         const model = this.models.car(style, 0xffffff);
+        model.root.userData.remotePlayerId = owner;
         const base = this.models.paint(0xffffff);
         const paint = base.clone();
         const shared = new Set([this.models.unit, this.models.wheel, this.models.hub]);
@@ -333,17 +351,22 @@ class CityMultiplayer {
         model.root.traverse(object => {
             if (object.material === base) object.material = paint;
         });
-        return { model, paint, shared, style, layer: null };
+        const label = this.nameplate(nickname + '’s car');
+        label.position.y = 2.5;
+        model.root.add(label);
+        return { model, paint, shared, style, label, layer: null };
     }
 
     dropCar(peer) {
         if (!peer.car) return;
-        const { model, paint, shared } = peer.car;
+        const { model, paint, shared, label } = peer.car;
         model.root.parent?.remove(model.root);
         model.root.traverse(object => {
             if (object.isMesh && !shared.has(object.geometry)) object.geometry.dispose();
         });
         paint.dispose();
+        label.material.map.dispose();
+        label.material.dispose();
         peer.car = null;
     }
 
@@ -399,9 +422,10 @@ class CityMultiplayer {
         }
         if (peer.car?.style !== parked.style) {
             this.dropCar(peer);
-            peer.car = this.makeCar(parked.style);
+            peer.car = this.makeCar(parked.style, peer.id, peer.nickname);
         }
-        const { model, paint } = peer.car, root = model.root;
+        const { model, paint, label: parkedLabel } = peer.car, root = model.root;
+        parkedLabel.visible = !state.driving;
         paint.color.set(parked.paint);
         root.scale.setScalar({ compact: .86, standard: 1, large: 1.17 }[parked.size]);
         root.visible = true;
@@ -439,3 +463,101 @@ class CityMultiplayer {
         for (const peer of this.peers.values()) this.renderPeer(peer, layer, dt, now);
     }
 }
+
+
+class CityPublicServers {
+    constructor(menu, section) {
+        this.menu = menu;
+        this.section = section;
+        this.status = section.querySelector('[data-directory-status]');
+        this.list = section.querySelector('[data-directory-rooms]');
+        this.nickname = section.querySelector('#server-player-name');
+        this.joining = false;
+        this.rooms = [];
+        this.socket = window.io({ autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 8000 });
+
+        section.hidden = false;
+        document.getElementById('public-servers-link').hidden = false;
+
+        this.socket.on('connect', () => this.socket.emit('rooms:subscribe'));
+        this.socket.on('rooms:updated', rooms => {
+            this.rooms = rooms;
+            this.renderRooms();
+        });
+        const unavailable = () => {
+            if (this.menu.classList.contains('hidden')) return;
+            this.rooms = [];
+            this.renderRooms();
+            this.status.textContent = 'Connecting to multiplayer…';
+        };
+        this.socket.on('disconnect', unavailable);
+        this.socket.on('connect_error', unavailable);
+        const observer = new MutationObserver(() => this.updateConnection());
+        observer.observe(menu, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        this.updateConnection();
+    }
+
+    updateConnection() {
+        if (this.menu.hidden || getComputedStyle(this.menu).display === 'none') {
+            this.socket.disconnect();
+            this.rooms = [];
+            return;
+        }
+        if (this.socket.active) return;
+        try { this.nickname.value = localStorage.getItem('city-multiplayer-name') || this.nickname.value; } catch {}
+        this.status.textContent = 'Connecting to multiplayer…';
+        this.list.replaceChildren();
+        this.socket.connect();
+    }
+
+    renderRooms() {
+        const focus = this.list.contains(document.activeElement) ? document.activeElement.dataset.roomCode : null;
+        this.list.replaceChildren();
+        this.status.textContent = this.joining ? 'Starting the game…' : this.rooms.length ? '' : 'No public servers are open.';
+        for (const room of this.rooms) {
+            const item = document.createElement('li');
+            const name = document.createElement('h3');
+            const count = document.createElement('p');
+            const button = document.createElement('button');
+            name.textContent = room.name;
+            count.textContent = room.count + ' of ' + room.capacity + ' players';
+            button.type = 'button';
+            button.dataset.roomCode = room.code;
+            button.textContent = room.count >= room.capacity ? 'Full' : 'Join';
+            button.setAttribute('aria-label', button.textContent + ' ' + room.name);
+            button.disabled = this.joining || room.count >= room.capacity;
+            button.onclick = () => this.join(room.code);
+            item.append(name, count, button);
+            this.list.append(item);
+            if (focus === room.code && !button.disabled) button.focus({ preventScroll: true });
+        }
+    }
+
+    async join(code) {
+        if (this.joining) return;
+        const nickname = this.nickname.value.trim();
+        if (!nickname) {
+            this.status.textContent = 'Enter a player name to join.';
+            this.nickname.focus();
+            return;
+        }
+        this.joining = true;
+        this.renderRooms();
+        let multiplayer;
+        try {
+            if (await window.startQuickGame()) multiplayer = window.activeNurseryGame?.multiplayer;
+        } catch (error) {
+            console.error('Could not start a multiplayer game:', error);
+        } finally {
+            this.joining = false;
+            this.renderRooms();
+        }
+        if (multiplayer) multiplayer.joinFromMenu(code, nickname);
+        else this.status.textContent = 'Could not open the game. Try joining again.';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const menu = document.getElementById('main-menu'), section = document.getElementById('public-servers');
+    if (window.io && menu && section) new CityPublicServers(menu, section);
+});

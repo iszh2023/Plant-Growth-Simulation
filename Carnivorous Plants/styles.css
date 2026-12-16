@@ -1989,3 +1989,37 @@ body:not(.game-active) {
 @media(max-width:620px){
     .game-travel-btn.game-multiplayer-btn {top:55px;right:184px;}
 }
+
+.city-server-link {display:inline-flex;align-items:center;text-decoration:none;}
+.city-server-link[hidden],.city-server-directory[hidden] {display:none;}
+.city-server-link:focus-visible,.city-server-directory input:focus-visible {outline:2px solid #f5cc84;outline-offset:3px;}
+.city-server-directory {
+    margin-top:24px;padding:clamp(16px,3vw,24px);
+    background:#203631;border:1px solid #647c6f;border-radius:12px;
+}
+.city-server-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;}
+.city-server-directory h2 {color:#fbf3df;margin:0;font:400 clamp(1.7rem,4vw,2.2rem) Georgia,serif;}
+.city-server-directory label {display:flex;align-items:center;gap:8px;font-size:.9rem;}
+.city-server-directory input,.city-server-directory button {
+    min-height:36px;border:1px solid #94ad9d;border-radius:6px;
+    padding:5px 10px;background:#294840;color:#f4eddc;font:inherit;
+}
+.city-server-directory input {width:min(45vw,160px);}
+.city-server-directory button {cursor:pointer;}
+.city-server-directory button:enabled:hover {background:#3b594f;}
+.city-server-directory button:disabled {opacity:.6;cursor:default;}
+.city-server-directory [data-directory-status] {margin:10px 0 0;color:#cbd9cf;}
+.city-server-directory [data-directory-status]:empty {display:none;}
+.city-server-directory ul {
+    list-style:none;padding:0;margin:14px 0 0;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;
+}
+.city-server-directory ul:empty {display:none;}
+.city-server-directory li {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;
+    align-items:center;padding:12px;background:#172e28;border:1px solid #536b5d;border-radius:8px;
+}
+.city-server-directory li h3 {font:650 1rem system-ui,sans-serif;overflow-wrap:anywhere;}
+.city-server-directory li p {font-size:.85rem;color:#cbd9cf;}
+.city-server-directory li h3,.city-server-directory li p {margin:0;grid-column:1;}
+.city-server-directory li button {grid-area:1/2/span 2;}

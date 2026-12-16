@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=multiplayer-1">
+    <link rel="stylesheet" href="styles.css?v=server-directory-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -23,7 +23,7 @@
     <script src="lower-market.js?v=biting-hamata-1"></script>
     <script src="lower-jungle.js?v=bog-travel-1"></script>
     <script src="jungle-bugs.js?v=biting-hamata-1"></script>
-    <script src="plant-seeds.js?v=biting-hamata-1"></script>
+    <script src="plant-seeds.js?v=server-directory-1"></script>
     <script src="nursery-propagation.js?v=city-life-1"></script>
     <script src="jungle-tiger.js?v=reef-impact-1"></script>
     <script src="lower-collectibles.js?v=bog-travel-1"></script>
@@ -49,7 +49,7 @@
     <script src="city-residents.js?v=reef-impact-1"></script>
     <script src="ocean-treasure.js?v=biting-hamata-1"></script>
     <script src="city-life.js?v=biting-hamata-1"></script>
-    <script src="city-vehicles.js?v=multiplayer-1"></script>
+    <script src="city-vehicles.js?v=server-directory-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin.js?v=reef-impact-1"></script>
     <script src="city-garage.js?v=reef-impact-1"></script>
@@ -57,7 +57,7 @@
     <script src="food-models.js?v=reef-impact-1"></script>
     <script src="city-food.js?v=reef-impact-1"></script>
     <script src="city-drops.js?v=reef-impact-1"></script>
-    <script src="city-impact.js?v=reef-impact-1"></script>
+    <script src="city-impact.js?v=server-directory-1"></script>
     <script src="city-encounters.js?v=reef-impact-1"></script>
     <script src="city-neighborhood.js?v=reef-impact-1"></script>
     <script src="collection-store.js"></script>
@@ -76,9 +76,20 @@
                     <div class="city-start-actions">
                         <button id="start-game-btn" class="city-primary" onclick="startQuickGame()">Start game <span aria-hidden="true">↗</span></button>
                         <button class="city-start-home" onclick="startAtHome()">Start at Home</button>
+                        <a class="city-start-home city-server-link" href="#public-servers" id="public-servers-link" hidden>Live servers</a>
                     </div>
                 </div>
             </header>
+            <section class="city-server-directory" id="public-servers" aria-labelledby="public-servers-title" hidden>
+                <div class="city-server-heading">
+                    <h2 id="public-servers-title">Live servers</h2>
+                    <label for="server-player-name">Player name
+                        <input id="server-player-name" type="text" maxlength="20" autocomplete="nickname">
+                    </label>
+                </div>
+                <p data-directory-status role="status">Connecting to multiplayer…</p>
+                <ul data-directory-rooms></ul>
+            </section>
             <section class="city-collections" aria-labelledby="collections-title">
                 <div class="city-collections-header">
                     <h2 id="collections-title">Your collections</h2>

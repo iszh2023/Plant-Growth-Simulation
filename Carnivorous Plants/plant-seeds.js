@@ -150,7 +150,7 @@ class PlantSeeds {
     validSurfaceHit(hit) {
         const object=hit.object;
         if(!object.isMesh||object.material?.transparent||!this.surfaceGeometry.has(object.geometry.type)||!hit.face)return false;
-        for(let node=object;node;node=node.parent)if(!node.visible||node.isCamera||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return false;
+        for(let node=object;node;node=node.parent)if(!node.visible||node.isCamera||node.userData.remotePlayerId||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return false;
         const normal=hit.face.normal.clone();
         if(object.isInstancedMesh&&hit.instanceId!==undefined){
             const transform=new THREE.Matrix4();object.getMatrixAt(hit.instanceId,transform);
@@ -163,7 +163,7 @@ class PlantSeeds {
         const meshes=[];
         this.scene.traverseVisible(object=>{
             if(!object.isMesh||object.material?.transparent||!this.surfaceGeometry.has(object.geometry.type))return;
-            for(let node=object;node;node=node.parent)if(node.isCamera||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return;
+            for(let node=object;node;node=node.parent)if(node.isCamera||node.userData.remotePlayerId||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return;
             meshes.push(object);
         });
         return meshes;

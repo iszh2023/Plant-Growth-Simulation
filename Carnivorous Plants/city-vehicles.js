@@ -473,7 +473,7 @@ class CityDriving {
     }
 
     borrow(car,damage,release){
-        if(this.driving||this.market.hasUnpaidPlant()||this.market.seedSystem.isComplimentaryHeld())return false;
+        if(car.root.userData.remotePlayerId||this.driving||this.market.hasUnpaidPlant()||this.market.seedSystem.isComplimentaryHeld())return false;
         this.borrowed={car:this.car,layer:this.layer,damage:this.damage,tuning:this.tuning,scuffs:this.scuffs,
             release,saved:this.snapshot()};
         this.car=car;this.layer='surface';this.damage=damage;this.scuffs=[];
