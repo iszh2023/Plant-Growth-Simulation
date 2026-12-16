@@ -1,20 +1,38 @@
-# 🌿 Carnivorous Plant Paradise - 3D Realistic World Simulator
+# City Life Sim
 
-A realistic 3D world simulation for growing and caring for carnivorous plants, featuring real-world physics, economics, and safety systems!
+## Play locally
 
-## 🚀 How to Run
+From the `Carnivorous Plants` directory, use Node.js 22 or 24:
 
-1. **Open in VS Code:**
-   ```bash
-   cd "/Users/mao/Coding/Carnivorous Plants"
-   code .
-   ```
+```sh
+npm ci
+npm start
+```
 
-2. **Run with Live Server:**
-   - Install "Live Server" extension in VS Code
-   - Right-click on `index.html`
-   - Select "Open with Live Server"
-   - Game will open in your browser at `http://localhost:5500`
+Open [City Life Sim](http://localhost:3000/). Start the game or load a collection, then open **Multiplayer** or press **J**. Enter a player name and create a room. Copy its invite link or send the room code to your friends. Turn on **List this room publicly** if you want it to show up in the room list. To test locally, open the invite in a second browser profile or private window.
+
+Rooms share player movement, each player’s car, chat, and the day/night view. Collections, coins, plants, NPCs, and traffic continue to run in each browser. Room codes last for up to ten minutes after the last player leaves and reset if the server restarts.
+
+Existing local installations with `serve_local.py` can still use that launcher on port 5500 for solo play. Browser collections are saved separately for each site and port.
+
+## Deploy to Render
+
+Use the repository’s [Render Blueprint](../render.yaml) with the branch that contains the multiplayer build. For a manual **Web Service**, use these settings.
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Node |
+| Root Directory | `Carnivorous Plants` |
+| Build Command | `npm ci --omit=dev` |
+| Start Command | `npm start` |
+| Health Check Path | `/healthz` |
+| Instance Type | Free |
+
+The server binds to `0.0.0.0` and uses Render’s `PORT`. Share the service’s `onrender.com` URL to play across networks. A Free service can take about a minute to wake after 15 minutes without traffic. [Render Web Services](https://render.com/docs/web-services) and [Free instance limits](https://render.com/docs/free).
+
+Run the room and networking checks with `npm test`.
+
+The backup greenhouse is down the marked stairs at the back of the main greenhouse. **G** inside Market Street Auto opens the vehicle customizer. Ask for repairs at the **E** counter after parking in the bay. Take **T** to **Lantern Pier** for the rides and ticket booth. Buy food at the supermarket or from pier vendors, and press **K** to open the keyring.
 
 ## 🎮 Game Features
 

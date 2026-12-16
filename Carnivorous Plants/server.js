@@ -1,0 +1,214 @@
+'use strict';
+
+const { randomBytes } = require('node:crypto');
+const { readFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const path = require('node:path');
+const express = require('express');
+const { Server } = require('socket.io');
+
+const ROOM_CAPACITY = 12;
+const ROOM_LIMIT = 64;
+const EMPTY_ROOM_TTL = 10 * 60 * 1000;
+const LAYERS = new Set(['surface', 'lower', 'ocean']);
+const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
+const CAR_SIZES = new Set(['compact', 'standard', 'large']);
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer.js" defer></script>';
+
+function cleanedText(value, limit) {
+    return typeof value === 'string'
+        ? value.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, limit)
+        : '';
+}
+
+function point(value) {
+    if (!Array.isArray(value) || value.length !== 3 || !value.every(Number.isFinite)) return null;
+    const [x, y, z] = value;
+    if (Math.abs(x) > 12000 || Math.abs(z) > 12000 || y < -160 || y > 2000) return null;
+    return value.map(coordinate => Math.round(coordinate * 1000) / 1000);
+}
+
+function angle(value) {
+    return Number.isFinite(value) ? Math.atan2(Math.sin(value), Math.cos(value)) : 0;
+}
+
+function normalizeState(value) {
+    if (!value || !LAYERS.has(value.layer)) return null;
+    const position = point(value.position);
+    if (!position || !Number.isFinite(value.heading)) return null;
+
+    const incomingCar = value.car;
+    const carPosition = point(incomingCar?.position);
+    const car = carPosition && LAYERS.has(incomingCar.layer) ? {
+        position: carPosition,
+        layer: incomingCar.layer,
+        heading: angle(incomingCar.heading),
+        pitch: Math.max(-Math.PI, Math.min(Math.PI, angle(incomingCar.pitch))),
+        style: CAR_STYLES.has(incomingCar.style) ? incomingCar.style : 'supra',
+        paint: typeof incomingCar.paint === 'string' && /^#[a-f0-9]{6}$/i.test(incomingCar.paint) ? incomingCar.paint : '#367a73',
+        size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard'
+    } : null;
+
+    return {
+        layer: value.layer, position, heading: angle(value.heading),
+        crouched: value.crouched === true, moving: value.moving === true,
+        driving: Boolean(value.driving === true && car && car.layer === value.layer), car
+    };
+}
+
+function mayConnect(request, accept) {
+    const origin = request.headers.origin;
+    if (!origin) return accept(null, true);
+    try {
+        const { host, protocol } = new URL(origin);
+        accept(null, (protocol === 'https:' || protocol === 'http:') && host === request.headers.host);
+    } catch {
+        accept(null, false);
+    }
+}
+
+function createGameServer() {
+    const app = express();
+    const server = createServer(app);
+    const io = new Server(server, { maxHttpBufferSize: 8 * 1024, allowRequest: mayConnect });
+    const rooms = new Map();
+    app.disable('x-powered-by');
+
+    app.get('/healthz', (_request, response) => response.json({ status: 'ok' }));
+    app.get(['/', '/index.html'], async (_request, response) => {
+        const html = await readFile(path.join(__dirname, 'index.html'), 'utf8');
+        response.type('html').send(html.replace('<!-- online multiplayer -->', SCRIPTS));
+    });
+
+    // Serve browser assets only. The repository also contains the server and local tools.
+    app.use('/images', express.static(path.join(__dirname, 'images'), { index: false, redirect: false }));
+    app.get('/:file', (request, response, next) => {
+        const file = request.params.file;
+        if (!/^[a-z0-9][a-z0-9-]*\.(js|css)$/i.test(file) || file.toLowerCase() === 'server.js') return next();
+        response.sendFile(file, { root: __dirname, dotfiles: 'deny' }, error => {
+            if (error) next(error);
+        });
+    });
+
+    function roomSummary(room) {
+        return { code: room.code, name: room.name, count: room.players.size, capacity: ROOM_CAPACITY };
+    }
+
+    function closeRoomIfEmpty(room) {
+        if (room.players.size) return;
+        room.expires = setTimeout(() => rooms.delete(room.code), EMPTY_ROOM_TTL);
+        room.expires.unref();
+    }
+
+    function leave(socket) {
+        const room = socket.data.room;
+        if (!room) return;
+        socket.data.room = null;
+        room.players.delete(socket.id);
+        socket.leave(room.channel);
+        io.to(room.channel).emit('player:left', socket.id);
+        closeRoomIfEmpty(room);
+    }
+
+    function join(socket, room, nickname) {
+        if (socket.data.room !== room) {
+            if (room.players.size >= ROOM_CAPACITY) return { error: 'This room is full.' };
+            leave(socket);
+            clearTimeout(room.expires);
+            socket.join(room.channel);
+            socket.data.room = room;
+        }
+
+        const player = { id: socket.id, nickname, state: room.players.get(socket.id)?.state ?? null };
+        room.players.set(socket.id, player);
+        socket.to(room.channel).emit('player:joined', player);
+        return { room: roomSummary(room), age: Date.now() - room.createdAt,
+            players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
+    }
+
+    io.on('connection', socket => {
+        let lastState = -Infinity;
+        let lastChat = -Infinity;
+        let lastCreate = -Infinity;
+
+        socket.on('rooms:list', callback => {
+            if (typeof callback !== 'function') return;
+            callback([...rooms.values()].filter(room => room.public && room.players.size).map(roomSummary));
+        });
+
+        socket.on('room:create', (values, callback) => {
+            if (typeof callback !== 'function') return;
+            if (Date.now() - lastCreate < 1500) return callback({ error: 'Wait a moment before creating another room.' });
+            const nickname = cleanedText(values?.nickname, 20);
+            if (!nickname) return callback({ error: 'Enter a player name.' });
+            if (rooms.size >= ROOM_LIMIT) return callback({ error: 'The server is full. Join an existing room.' });
+            lastCreate = Date.now();
+
+            let code;
+            do { code = randomBytes(5).toString('hex').toUpperCase(); } while (rooms.has(code));
+
+            const room = {
+                code, channel: 'city:' + code, name: cleanedText(values?.name, 36) || nickname + '’s city',
+                createdAt: Date.now(), public: values?.public === true, players: new Map(), expires: null
+            };
+            rooms.set(code, room);
+            callback(join(socket, room, nickname));
+        });
+
+        socket.on('room:join', (values, callback) => {
+            if (typeof callback !== 'function') return;
+            const nickname = cleanedText(values?.nickname, 20);
+            if (!nickname) return callback({ error: 'Enter a player name.' });
+            const room = rooms.get(cleanedText(values?.code, 12).toUpperCase());
+            callback(room ? join(socket, room, nickname) : { error: 'Room code not found.' });
+        });
+
+        socket.on('room:leave', () => leave(socket));
+        socket.on('disconnect', () => leave(socket));
+
+        socket.on('player:update', value => {
+            const room = socket.data.room;
+            const now = Date.now();
+            if (!room || now - lastState < 45) return;
+            lastState = now;
+            const state = normalizeState(value);
+            if (!state) return;
+
+            room.players.get(socket.id).state = state;
+            socket.to(room.channel).emit('player:update', { id: socket.id, state });
+        });
+
+        socket.on('player:away', () => {
+            const room = socket.data.room;
+            if (!room) return;
+            room.players.get(socket.id).state = null;
+            socket.to(room.channel).emit('player:update', { id: socket.id, state: null });
+        });
+
+        socket.on('room:chat', (value, callback) => {
+            const room = socket.data.room;
+            const text = cleanedText(value, 180);
+            if (typeof callback !== 'function') return;
+            if (!room || !text) return callback(false);
+            const now = Date.now();
+            if (now - lastChat < 800) return callback(false);
+            lastChat = now;
+
+            const author = room.players.get(socket.id);
+            io.to(room.channel).emit('room:chat', { nickname: author.nickname, text });
+            callback(true);
+        });
+    });
+
+    return { server, io };
+}
+
+if (require.main === module) {
+    const port = Number(process.env.PORT || 3000);
+    const { server, io } = createGameServer();
+    server.listen(port, '0.0.0.0', () => console.log('City Life Sim listening on port ' + server.address().port));
+    process.once('SIGTERM', () => io.close());
+    process.once('SIGINT', () => io.close());
+}
+
+module.exports = { createGameServer };

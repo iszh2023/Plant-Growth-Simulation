@@ -517,7 +517,7 @@ class InGameStore {
             
             // Visual feedback
             if (window.game) {
-                window.game.showNotification(`Added ${plantData.name} to cart ($${plantData.price.toFixed(2)})`, 'success');
+                window.game.showNotification(`Added ${plantData.name} to cart (${plantData.price.toFixed(2)} coins)`, 'success');
             }
         }
     }
@@ -528,7 +528,7 @@ class InGameStore {
             Health: ${Math.round(plantData.health)}%
             Age: ${Math.round(plantData.age)} days
             Quality: ${plantData.quality}
-            Price: $${plantData.price.toFixed(2)}
+            Price: ${plantData.price.toFixed(2)} coins
             
             ${plantData.description}
         `;
@@ -573,13 +573,13 @@ class InGameStore {
             // Clear cart
             this.shoppingCart = [];
             
-            window.game.showNotification(`Purchase complete! Total: $${total.toFixed(2)}`, 'success');
+            window.game.showNotification(`Purchase complete! Total: ${total.toFixed(2)} coins`, 'success');
             window.game.updateMoneyDisplays();
             
             return true;
         } else {
             if (window.game) {
-                window.game.showNotification(`Not enough money! Need $${total.toFixed(2)}`, 'error');
+                window.game.showNotification(`Not enough coins! Need ${total.toFixed(2)} coins`, 'error');
             }
             return false;
         }
@@ -595,7 +595,7 @@ class InGameStore {
         }
         
         const total = this.getCartTotal();
-        return `${this.shoppingCart.length} items - $${total.toFixed(2)}`;
+        return `${this.shoppingCart.length} items - ${total.toFixed(2)} coins`;
     }
 }
 

@@ -29,7 +29,7 @@ class PlantCollectionManager3D {
         this.storeInventory = [];
         this.equipmentInventory = [];
         this.playerInventory = {
-            money: 250,
+            money: 0,
             coins: 0, // New coin system
             items: [],
             equipment: [],
@@ -1325,7 +1325,7 @@ class PlantCollectionManager3D {
                 if (depositAmount > 0 && depositAmount <= this.playerInventory.money) {
                     this.playerInventory.money -= depositAmount;
                     this.playerInventory.bank_account += depositAmount;
-                    this.showNotification(`Deposited $${depositAmount.toFixed(2)}`, 'success');
+                    this.showNotification(`Deposited ${depositAmount.toFixed(2)} coins`, 'success');
                 }
                 break;
             case '2':
@@ -1333,11 +1333,11 @@ class PlantCollectionManager3D {
                 if (withdrawAmount > 0 && withdrawAmount <= this.playerInventory.bank_account) {
                     this.playerInventory.bank_account -= withdrawAmount;
                     this.playerInventory.money += withdrawAmount;
-                    this.showNotification(`Withdrew $${withdrawAmount.toFixed(2)}`, 'success');
+                    this.showNotification(`Withdrew ${withdrawAmount.toFixed(2)} coins`, 'success');
                 }
                 break;
             case '3':
-                this.showNotification(`Bank Balance: $${this.playerInventory.bank_account.toFixed(2)}`, 'info');
+                this.showNotification(`Bank Balance: ${this.playerInventory.bank_account.toFixed(2)} coins`, 'info');
                 break;
         }
     }
@@ -1390,7 +1390,7 @@ class PlantCollectionManager3D {
     openLandExpansionStore() {
         this.showNotification('🏡 Land Expansion: Buy more greenhouse plots!', 'info');
         const price = this.playerInventory.land_plots * 500; // Increasing price
-        const buyLand = confirm(`Buy additional greenhouse plot for $${price}?`);
+        const buyLand = confirm(`Buy additional greenhouse plot for ${price} coins?`);
         
         if (buyLand && this.playerInventory.money >= price) {
             this.playerInventory.money -= price;
@@ -1462,7 +1462,7 @@ class PlantCollectionManager3D {
     showSimpleStore(storeName, items) {
         let storeText = `${storeName}:\n\n`;
         items.forEach((item, index) => {
-            storeText += `${index + 1}. ${item.name} - $${item.price} - ${item.description}\n`;
+            storeText += `${index + 1}. ${item.name} - ${item.price} coins - ${item.description}\n`;
         });
         storeText += '\nEnter item number to purchase (or 0 to exit):';
         
@@ -1481,6 +1481,7 @@ class PlantCollectionManager3D {
     
     // Movement controls (WASD + Arrow Keys)
     onKeyDown(event) {
+        if(window.activeNurseryGame)return; // The working renderer owns its controls and fullscreen menus.
         console.log('Key pressed:', event.code, event.key);
         switch (event.code) {
             case 'ArrowUp':
@@ -1777,6 +1778,7 @@ class PlantCollectionManager3D {
     }
     
     updateRealtimeUI() {
+        if(window.activeNurseryGame)return;
         // Update environmental displays
         if (this.worldPhysics) {
             const weather = this.worldPhysics.weatherSystem;
@@ -1803,6 +1805,7 @@ class PlantCollectionManager3D {
     }
     
     updateAutoEarning() {
+        if(window.activeNurseryGame)return;
         const currentTime = Date.now();
         const timeDiff = currentTime - this.lastEarningTime;
         
@@ -1937,7 +1940,7 @@ class PlantCollectionManager3D {
                 <div class="plant-age">Age: ${plant.age} days</div>
                 <div class="plant-health">Health: ${Math.round(plant.health)}%</div>
                 <p class="plant-description">${plant.description}</p>
-                <div class="plant-price">$${plant.price.toFixed(2)}</div>
+                <div class="plant-price">${plant.price.toFixed(2)} coins</div>
                 <button onclick="purchasePlant('${plant.id}')" class="purchase-btn" 
                         ${!canAfford ? 'disabled' : ''}>
                     ${canAfford ? 'Purchase' : 'Too Expensive'}
@@ -2277,36 +2280,52 @@ class PlantCollectionManager3D {
     }
     
     // Save game management (keeping existing functionality)
-    loadSaveSlots() {
+    async loadSaveSlots() {
         const saveSlots = document.getElementById('save-slots');
         if (!saveSlots) return;
         
-        saveSlots.innerHTML = '';
-        
+        const listing=CollectionStore.list(this.maxSaveSlots);
+        this.collectionsReady=listing;
+        const headers=await listing;
+        if(this.collectionsReady!==listing)return;
+        this.collectionHeaders=headers;
+        saveSlots.replaceChildren();
         for (let i = 0; i < this.maxSaveSlots; i++) {
-            const saveData = localStorage.getItem(`cp_save_${i}`);
+            const data=headers.get(i);
             const slot = document.createElement('div');
             slot.className = 'save-slot';
-            slot.onclick = () => this.selectSaveSlot(i);
-            
-            if (saveData) {
-                const data = JSON.parse(saveData);
-                slot.innerHTML = `
-                    <div class="save-slot-header">
-                        <div class="save-slot-name">${data.collectionName}</div>
-                        <div class="save-slot-date">${new Date(data.lastSaved).toLocaleDateString()}</div>
-                    </div>
-                    <div class="save-slot-stats">
-                        Day ${data.gameDay} • $${data.money.toFixed(2)}
-                    </div>
-                    <div class="save-slot-plants">
-                        ${data.plants.length} plants • ${data.totalSpecies || 0} species
-                    </div>
-                    <button class="delete-save" onclick="event.stopPropagation(); deleteSaveGame(${i})">&times;</button>
-                `;
+            if (data) {
+                const select = document.createElement('button');
+                select.type = 'button';
+                select.className = 'save-slot-select';
+                select.setAttribute('aria-pressed', String(this.selectedSaveSlot === i));
+                select.onclick = () => this.selectSaveSlot(i);
+                if (this.selectedSaveSlot === i) slot.classList.add('selected');
+
+                const header = document.createElement('span');
+                header.className = 'save-slot-header';
+                const addText = (parent, className, text) => {
+                    const line = document.createElement('span');
+                    line.className = className;
+                    line.textContent = text;
+                    parent.append(line);
+                };
+                addText(header, 'save-slot-name', data.collectionName);
+                addText(header, 'save-slot-date', new Date(data.lastSaved).toLocaleDateString());
+                select.append(header);
+                addText(select, 'save-slot-stats', 'Day ' + data.gameDay + ' · ' + Number(data.money.toFixed(2)) + ' coins');
+                addText(select, 'save-slot-plants', data.plantCount + ' plants · ' + (data.totalSpecies || 0) + ' species');
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'delete-save';
+                remove.textContent = '×';
+                remove.setAttribute('aria-label', 'Delete ' + data.collectionName);
+                remove.onclick = () => deleteSaveGame(i);
+                slot.append(select, remove);
             } else {
                 slot.className += ' empty';
-                slot.innerHTML = '<p>Empty Save Slot</p>';
+                slot.textContent = 'Empty Save Slot';
             }
             
             saveSlots.appendChild(slot);
@@ -2316,15 +2335,13 @@ class PlantCollectionManager3D {
     }
     
     selectSaveSlot(slotIndex) {
-        document.querySelectorAll('.save-slot').forEach(slot => 
-            slot.classList.remove('selected'));
-        
         const slots = document.querySelectorAll('.save-slot');
-        if (slots[slotIndex]) {
-            slots[slotIndex].classList.add('selected');
-            this.selectedSaveSlot = slotIndex;
-        }
-        
+        slots.forEach((slot, index) => {
+            const selected = index === slotIndex;
+            slot.classList.toggle('selected', selected);
+            slot.querySelector('.save-slot-select')?.setAttribute('aria-pressed', String(selected));
+        });
+        if (slots[slotIndex]) this.selectedSaveSlot = slotIndex;
         this.updateLoadButton();
     }
     
@@ -2332,13 +2349,13 @@ class PlantCollectionManager3D {
         const loadBtn = document.getElementById('load-btn');
         if (!loadBtn) return;
         
-        const hasSelection = this.selectedSaveSlot !== null;
-        const saveExists = localStorage.getItem(`cp_save_${this.selectedSaveSlot}`);
-        
-        loadBtn.disabled = !hasSelection || !saveExists;
+        loadBtn.disabled = !this.collectionHeaders?.has(this.selectedSaveSlot);
     }
     
-    showScreen(screenName) {
+    showScreen(screenName,loading) {
+        if(screenName==='game-screen'&&typeof startWorkingGame==='function') {
+            this.currentScreen=screenName;return startWorkingGame(loading);
+        }
         document.querySelectorAll('.screen').forEach(screen => {
             screen.classList.remove('active');
             screen.classList.add('hidden');
@@ -2353,6 +2370,7 @@ class PlantCollectionManager3D {
         
         const targetScreen = document.getElementById(screenName);
         if (targetScreen) {
+            targetScreen.style.display='block';
             targetScreen.classList.add('active');
             targetScreen.classList.remove('hidden');
             this.currentScreen = screenName;
@@ -2372,80 +2390,68 @@ class PlantCollectionManager3D {
         }
     }
     
-    createNewGame(collectionName, startingMoney, difficulty) {
-        let targetSlot = -1;
-        for (let i = 0; i < this.maxSaveSlots; i++) {
-            if (!localStorage.getItem(`cp_save_${i}`)) {
-                targetSlot = i;
-                break;
+    async createNewGame(collectionName, startingMoney, difficulty, loading) {
+        if(!loading)return GameLoading.run(operation=>this.createNewGame(collectionName,startingMoney,difficulty,operation));
+        if(this.creatingCollection||this.openingCollection)return;
+        this.creatingCollection=true;
+        try {
+            const headers=await CollectionStore.list(this.maxSaveSlots);
+            loading.check();
+            let targetSlot=Array.from({length:this.maxSaveSlots},(_,i)=>i).find(i=>!headers.has(i));
+            if(targetSlot===undefined){
+                if(!confirm('All save slots are full. Delete the oldest save game?'))return;
+                targetSlot=[...headers.values()].sort((a,b)=>a.lastSaved-b.lastSaved)[0].slotIndex;
             }
+            const persistence=window.activeNurseryGame?.persistence;
+            if(persistence?.enabled&&!persistence.failed&&!await persistence.flush())return;
+            loading.check();
+            const gameData = {
+                collectionName: collectionName || `Game ${targetSlot + 1}`,
+                money: Number.isFinite(parseFloat(startingMoney)) ? parseFloat(startingMoney) : 0,
+                difficulty: difficulty || 'normal', gameDay: 1, gameHour: 8, plants: [],
+                environment: {temperature:22,humidity:65,light:70},
+                achievements: [], totalSpecies: 0, lastSaved: Date.now(), slotIndex: targetSlot,
+                collectionId:crypto.randomUUID()
+            };
+            await CollectionStore.write(gameData,{replace:true});
+            if(persistence&&this.gameData?.slotIndex===targetSlot)persistence.detached=true;
+            loading.check();
+            return await this.loadGame(targetSlot,loading);
+        } finally {
+            this.creatingCollection=false;
         }
-        
-        if (targetSlot === -1) {
-            if (!confirm('All save slots are full. Delete the oldest save game?')) {
+    }
+
+    async loadGame(slotIndex,loading,deadline) {
+        if(!loading)return GameLoading.run(operation=>this.loadGame(slotIndex,operation),deadline);
+        if(this.openingCollection)return;
+        this.openingCollection=true;
+        try {
+            if(window.activeNurseryGame){
+                const active=window.activeNurseryGame,persistence=active.persistence;
+                if(persistence?.enabled&&!persistence.failed&&!await persistence.flush())return;
+                loading.check();
+                active.pause(false);
+                sessionStorage.setItem('cp_pending_collection',String(slotIndex));
+                sessionStorage.setItem(GameLoading.deadlineKey,String(loading.deadline));
+                loading.reloading=true;
+                location.reload();
                 return;
             }
-            targetSlot = this.findOldestSave();
+            const data=await CollectionStore.read(slotIndex);
+            loading.check();
+            if(!data)throw new Error('Collection does not exist');
+            this.gameData=data;
+            this.playerInventory.money=data.money??0;
+            this.playerInventory.coins=data.coins||0;
+            this.lastEarningTime=Date.now();
+            this.updateGameInterface();
+            return await this.showScreen('game-screen',loading);
+        } finally {
+            this.openingCollection=false;
         }
-        
-        const gameData = {
-            collectionName: collectionName || `Game ${targetSlot + 1}`,
-            money: parseFloat(startingMoney) || 250,
-            difficulty: difficulty || 'normal',
-            gameDay: 1,
-            gameHour: 8,
-            plants: [],
-            environment: {
-                temperature: 22,
-                humidity: 65,
-                light: 70
-            },
-            achievements: [],
-            totalSpecies: 0,
-            lastSaved: Date.now(),
-            slotIndex: targetSlot
-        };
-        
-        localStorage.setItem(`cp_save_${targetSlot}`, JSON.stringify(gameData));
-        this.loadGame(targetSlot);
     }
-    
-    findOldestSave() {
-        let oldestTime = Date.now();
-        let oldestSlot = 0;
-        
-        for (let i = 0; i < this.maxSaveSlots; i++) {
-            const saveData = localStorage.getItem(`cp_save_${i}`);
-            if (saveData) {
-                const data = JSON.parse(saveData);
-                if (data.lastSaved < oldestTime) {
-                    oldestTime = data.lastSaved;
-                    oldestSlot = i;
-                }
-            }
-        }
-        
-        return oldestSlot;
-    }
-    
-    loadGame(slotIndex) {
-        const saveData = localStorage.getItem(`cp_save_${slotIndex}`);
-        if (!saveData) return;
-        
-        this.gameData = JSON.parse(saveData);
-        this.gameData.slotIndex = slotIndex;
-        
-        // Initialize player inventory with loaded data
-        this.playerInventory.money = this.gameData.money || 250;
-        this.playerInventory.coins = this.gameData.coins || 0;
-        this.lastEarningTime = Date.now(); // Start auto-earning
-        
-        console.log('Game loaded, money:', this.playerInventory.money);
-        
-        this.updateGameInterface();
-        this.showScreen('game-screen');
-    }
-    
+
     updateGameInterface() {
         if (!this.gameData) return;
         
@@ -2469,6 +2475,26 @@ class PlantCollectionManager3D {
     updatePlantCollection() {
         const plantList = document.getElementById('plant-list');
         if (!plantList) return;
+        if(this.gameData?.nurseryState) {
+            const records=this.gameData.nurseryState.plants.filter(p=>!p.gone&&p.data.owned);
+            const rows=records.map(record=>[record.id,record.data.plantLabel||record.species,
+                (record.data.inStorage?'Stored · ':'')+(record.data.dead?'Dead':record.data.lifeStage==='adult'?'Mature':'Growing')+
+                (record.data.variegated?' · Variegated':'')+(record.data.origin==='clone'?' · Clone':'')]);
+            const signature=JSON.stringify(rows);
+            if(signature===this.plantListSignature)return;
+            this.plantListSignature=signature;
+            const items=document.createDocumentFragment();
+            for(const [,name,description] of rows) {
+                const item=document.createElement('div');item.className='plant-item';
+                const title=document.createElement('strong'),detail=document.createElement('p');
+                title.textContent=name;detail.textContent=description;
+                item.append(title,detail);items.append(item);
+            }
+            if(!records.length){const empty=document.createElement('p');empty.textContent='No plants yet. Collect seeds or visit the plant shop.';items.append(empty);}
+            plantList.replaceChildren(items);
+            return;
+        }
+        this.plantListSignature=null;
         
         if (this.gameData.plants.length === 0) {
             plantList.innerHTML = `
@@ -2526,13 +2552,17 @@ class PlantCollectionManager3D {
         return 'perfect';
     }
     
-    saveGame() {
+    async saveGame() {
+        if(window.activeNurseryGame?.persistence)return window.activeNurseryGame.persistence.flush(true);
         if (!this.gameData) return;
         
         this.gameData.lastSaved = Date.now();
-        localStorage.setItem(`cp_save_${this.gameData.slotIndex}`, JSON.stringify(this.gameData));
-        
-        this.showNotification('Game saved successfully!', 'success');
+        try {
+            await CollectionStore.write(this.gameData);
+            this.showNotification('Game saved successfully!', 'success');
+        } catch {
+            this.showNotification('Could not save this collection. The last successful save is still available.','error');
+        }
     }
     
     showNotification(message, type = 'info') {
@@ -2654,16 +2684,30 @@ function showLoadGameDialog() {
     window.game.loadGame(window.game.selectedSaveSlot);
 }
 
-function deleteSaveGame(slotIndex) {
-    if (confirm('Are you sure you want to delete this save game?')) {
-        localStorage.removeItem(`cp_save_${slotIndex}`);
-        if (window.game) {
-            window.game.loadSaveSlots();
-        }
+async function deleteSaveGame(slotIndex) {
+    if(!confirm('Are you sure you want to delete this save game?'))return;
+    const persistence=window.activeNurseryGame?.persistence;
+    const current=window.game?.gameData?.slotIndex===slotIndex;
+    if(current&&persistence){
+        persistence.detached=true;
+        await persistence.writing;
+    }
+    try {
+        await CollectionStore.remove(slotIndex);
+        if(window.game?.selectedSaveSlot===slotIndex)window.game.selectedSaveSlot=null;
+        await window.game?.loadSaveSlots();
+    } catch(error) {
+        if(current&&persistence)persistence.detached=false;
+        console.error('Collection could not be deleted:',error);
+        window.game?.showNotification('Could not delete this collection.','error');
     }
 }
 
 function showMainMenuGlobal() {
+    if(window.activeNurseryGame)window.activeNurseryGame.pause();
+    document.querySelectorAll('.screen').forEach(screen=>{screen.style.display='none';screen.classList.add('hidden');screen.classList.remove('active');});
+    const menu=document.getElementById('main-menu');menu.style.display='block';menu.classList.remove('hidden');menu.classList.add('active');
+    document.body.classList.remove('game-active');
     if (window.game) {
         window.game.showScreen('main-menu');
         window.game.loadSaveSlots();
@@ -2677,6 +2721,11 @@ function saveGame() {
 }
 
 function openStore() {
+    if(window.activeNurseryGame) {
+        const error=window.activeNurseryGame.teleport('shop');
+        if(error)window.activeNurseryGame.market.notify('Travel',error);
+        return;
+    }
     if (window.game) {
         window.game.enterStore();
     }
@@ -2731,7 +2780,7 @@ function showCategory(category) {
             <div class="plant-age">Age: ${plant.age} days</div>
             <div class="plant-health">Health: ${Math.round(plant.health)}%</div>
             <p class="plant-description">${plant.description}</p>
-            <div class="plant-price">$${plant.price.toFixed(2)}</div>
+                <div class="plant-price">${plant.price.toFixed(2)} coins</div>
             <button onclick="purchasePlant('${plant.id}')" class="purchase-btn" 
                     ${!canAfford ? 'disabled' : ''}>
                 ${canAfford ? 'Purchase' : 'Too Expensive'}
@@ -2762,82 +2811,52 @@ function consultPlantExpert() {
 }
 
 function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(err => {
-            console.error('Error attempting to enable fullscreen:', err);
-        });
-    } else {
-        if (document.exitFullscreen) {
-            document.exitFullscreen();
-        }
-    }
+    return fullscreenGameWindow();
 }
 
-function fullscreenGameWindow() {
-    const gameCanvas = document.getElementById('three-canvas');
-    if (gameCanvas) {
-        if (!document.fullscreenElement) {
-            gameCanvas.requestFullscreen().catch(err => {
-                console.error('Error attempting to fullscreen game canvas:', err);
-            });
-        } else {
-            if (document.exitFullscreen) {
-                document.exitFullscreen();
-            }
-        }
-    }
-}
-
-function startQuickGame() {
-    // Use the working game function
-    startWorkingGame();
-}
-
-// Working 3D Game with all controls
-function startWorkingGame() {
-    console.log('🎮 Starting enhanced 3D game...');
-    
+async function fullscreenGameWindow() {
+    // Fullscreen the common parent of the canvas AND every game HUD/banner.
+    // Fullscreening the canvas alone hides all of its sibling overlays.
+    const gameDisplay = document.getElementById('simulator-display');
+    if (!gameDisplay) return;
     try {
-        // Show game screen
-        document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
-        document.getElementById('game-screen').style.display = 'block';
-        
-        // Close tutorial
-        const tutorial = document.getElementById('tutorial-overlay');
-        if (tutorial) tutorial.style.display = 'none';
-        
-        // Create complete 3D scene
-        const canvas = document.getElementById('three-canvas');
-        
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87CEEB); // Sky blue
-        scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
-        
-        const camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
-        camera.position.set(0, 1.75, 3);
-        
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas });
-        renderer.setSize(canvas.clientWidth, canvas.clientHeight);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        
-        // Setup physics world
-        const physicsWorld = setupPhysicsWorld();
-        
-        // Enhanced lighting system
-        setupEnhancedLighting(scene);
-        
-        // Create detailed greenhouse interior
-        createDetailedGreenhouseInterior(scene, physicsWorld);
-        
-        // Setup enhanced controls with all features
-        setupEnhancedControls(scene, camera, canvas, renderer, physicsWorld);
-        
-        console.log('✅ Enhanced 3D game started! Click screen to lock mouse, use WASD/Shift/C/G/Q');
-        
-    } catch (error) {
-        console.error('❌ Enhanced game failed:', error);
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await gameDisplay.requestFullscreen();
+    } catch (err) {
+        console.error('Error attempting to toggle game fullscreen:', err);
     }
+}
+
+async function startQuickGame(loading) {
+    if(!loading&&!window.activeNurseryGame)return GameLoading.run(startQuickGame);
+    if(!window.activeNurseryGame&&!window.game?.gameData) {
+        const headers=await window.game?.collectionsReady;
+        loading.check();
+        const selected=window.game?.selectedSaveSlot,last=CollectionStore.local('cp_last_collection');
+        const slot=Number.isInteger(selected)?selected:last!==null&&/^\d+$/.test(last)?Number(last):null;
+        if(slot!==null&&headers?.has(slot))return window.game.loadGame(slot,loading);
+    }
+    return startWorkingGame(loading);
+}
+
+async function startAtHome() {
+    if(!await startQuickGame())return;
+    const active = window.activeNurseryGame;
+    if (active) active.menus.travelTo('home', false);
+}
+
+// Every entry point uses the same current world and feature modules. Never fall
+// back to the retired greenhouse-only renderer when starting without a save.
+function startWorkingGame(loading) {
+    if (typeof window.launchNurseryGame !== 'function') {
+        console.error('The current nursery game has not loaded. Please refresh the page.');
+        return;
+    }
+    if(!loading){
+        if(GameLoading.current)return false;
+        if(!window.activeNurseryGame)return GameLoading.run(startWorkingGame);
+    }
+    return window.launchNurseryGame(loading);
 }
 
 function setupPhysicsWorld() {
@@ -3584,7 +3603,7 @@ function closeTutorialManually() {
 function init() {
     console.log('Initializing game...');
     if (typeof PlantCollectionManager3D !== 'undefined') {
-        window.game = new PlantCollectionManager3D();
+        game = window.game = new PlantCollectionManager3D();
         console.log('Game initialized successfully');
     } else {
         console.error('PlantCollectionManager3D not found');

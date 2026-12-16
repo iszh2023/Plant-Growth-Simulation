@@ -3,117 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Carnivorous Plants Collection Manager</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>City Life Sim</title>
+    <link rel="stylesheet" href="styles.css?v=multiplayer-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
     <script src="realistic-world.js"></script>
     <script src="realistic-plants.js"></script>
-    <script src="in-game-store.js"></script>
-    <script src="simple-3d-game.js"></script>
+    <script src="world-collision.js?v=seed-life-1"></script>
+    <script src="plant-varieties.js?v=biting-hamata-1"></script>
+    <script src="botanical-models.js?v=bog-travel-1"></script>
+    <script src="temperate-plants.js?v=bog-travel-1"></script>
+    <script src="plant-provenance.js?v=propagation-1"></script>
+    <script src="nursery-exotics.js?v=leaf-dormancy-1"></script>
+    <script src="nursery-shop.js?v=city-life-1"></script>
+    <script src="surface-garden.js?v=biting-hamata-1"></script>
+    <script src="backup-greenhouse.js?v=reef-impact-1"></script>
+    <script src="lower-market.js?v=biting-hamata-1"></script>
+    <script src="lower-jungle.js?v=bog-travel-1"></script>
+    <script src="jungle-bugs.js?v=biting-hamata-1"></script>
+    <script src="plant-seeds.js?v=biting-hamata-1"></script>
+    <script src="nursery-propagation.js?v=city-life-1"></script>
+    <script src="jungle-tiger.js?v=reef-impact-1"></script>
+    <script src="lower-collectibles.js?v=bog-travel-1"></script>
+    <script src="world-atmosphere.js?v=multiplayer-1"></script>
+    <script src="plant-lifecycle.js?v=biting-hamata-1"></script>
+    <script src="ocean-life.js?v=reef-impact-1"></script>
+    <script src="ocean-layer.js?v=terrace-water-1"></script>
+    <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
+    <script src="field-guide.js?v=reef-impact-1"></script>
+    <script src="exploration-menus.js?v=multiplayer-1"></script>
+    <script src="plant-storage.js?v=biting-hamata-1"></script>
+    <script src="city-buildings.js?v=reef-impact-1"></script>
+    <script src="city-lodging.js?v=reef-impact-1"></script>
+    <script src="whiteglass-lift.js"></script>
+    <script src="whiteglass-water.js?v=reef-impact-1"></script>
+    <script src="whiteglass-hotel.js?v=reef-impact-1"></script>
+    <script src="meadow-housing.js?v=reef-impact-1"></script>
+    <script src="city-airport.js?v=reef-impact-1"></script>
+    <script src="city-services.js"></script>
+    <script src="park-attractions.js?v=reef-impact-1"></script>
+    <script src="adventure-park.js?v=reef-impact-1"></script>
+    <script src="surface-city.js?v=reef-impact-1"></script>
+    <script src="city-residents.js?v=reef-impact-1"></script>
+    <script src="ocean-treasure.js?v=biting-hamata-1"></script>
+    <script src="city-life.js?v=biting-hamata-1"></script>
+    <script src="city-vehicles.js?v=multiplayer-1"></script>
+    <script src="city-trunk.js?v=city-life-2"></script>
+    <script src="city-admin.js?v=reef-impact-1"></script>
+    <script src="city-garage.js?v=reef-impact-1"></script>
+    <script src="city-streets.js?v=reef-impact-1"></script>
+    <script src="food-models.js?v=reef-impact-1"></script>
+    <script src="city-food.js?v=reef-impact-1"></script>
+    <script src="city-drops.js?v=reef-impact-1"></script>
+    <script src="city-impact.js?v=reef-impact-1"></script>
+    <script src="city-encounters.js?v=reef-impact-1"></script>
+    <script src="city-neighborhood.js?v=reef-impact-1"></script>
+    <script src="collection-store.js"></script>
+    <script src="nursery-save.js?v=biting-hamata-1"></script>
+    <script src="in-game-store.js?v=full-save-1"></script>
+    <!-- online multiplayer -->
 </head>
 <body>
     <!-- Main Menu Screen -->
     <div id="main-menu" class="screen active">
-        <div class="menu-container">
-            <header class="main-header">
-                <h1>🌿 Carnivorous Plants Collection Manager</h1>
-                <p>Grow, care for, and collect the world's most fascinating plants</p>
+        <main class="city-menu">
+            <header class="city-hero">
+                <div class="city-hero-copy">
+                    <h1>City Life<br><em>Sim</em></h1>
+                    <p>Run a nursery beneath the city. Grow rare plants, trade with your neighbors, and explore the ocean under the lake.</p>
+                    <div class="city-start-actions">
+                        <button id="start-game-btn" class="city-primary" onclick="startQuickGame()">Start game <span aria-hidden="true">↗</span></button>
+                        <button class="city-start-home" onclick="startAtHome()">Start at Home</button>
+                    </div>
+                </div>
             </header>
-
-            <!-- Save Game Management -->
-            <div class="save-games-section">
-                <h2>Your Collections</h2>
-                <div class="save-slots" id="save-slots">
-                    <!-- Save slots will be populated by JavaScript -->
-                </div>
-                <div class="save-controls">
-                    <button class="new-game-btn" onclick="showNewGameDialog()">
-                        🌱 Start New Collection
-                    </button>
-                    <button class="load-game-btn" onclick="showLoadGameDialog()" id="load-btn" disabled>
-                        📂 Load Collection
-                    </button>
-                    <button class="new-game-btn" onclick="startWorkingGame()" style="background: #28a745; margin-left: 10px;">
-                        🎮 START GAME
-                    </button>
-                </div>
-            </div>
-
-
-            <!-- Plant Growth Simulator Preview -->
-            <div class="simulator-preview">
-                <h3>🔬 Plant Growth Simulator</h3>
-                <p>Watch your plants grow in real-time with realistic care requirements</p>
-                <div class="preview-container">
-                    <div class="preview-plant" id="preview-plant">
-                        <!-- Animated preview plant -->
-                        <div class="plant-animation">
-                            <svg width="150" height="120" viewBox="0 0 150 120">
-                                <!-- Venus Flytrap Preview -->
-                                <g class="trap-preview">
-                                    <ellipse cx="60" cy="80" rx="15" ry="8" fill="#90EE90" class="lobe"/>
-                                    <ellipse cx="90" cy="80" rx="15" ry="8" fill="#FF69B4" class="lobe"/>
-                                    <line x1="50" y1="75" x2="50" y2="85" stroke="#000" stroke-width="1"/>
-                                    <line x1="100" y1="75" x2="100" y2="85" stroke="#000" stroke-width="1"/>
-                                </g>
-                                <text x="75" y="105" text-anchor="middle" fill="#666" font-size="12">Real-time growth & care</text>
-                            </svg>
-                        </div>
-                    </div>
-                    <div class="simulator-features">
-                        <ul>
-                            <li>🌡️ Temperature & humidity control</li>
-                            <li>💡 Light cycle management</li>
-                            <li>🪲 Feeding schedules</li>
-                            <li>🍂 Seasonal dormancy</li>
-                            <li>🌱 Realistic growth stages</li>
-                        </ul>
+            <section class="city-collections" aria-labelledby="collections-title">
+                <div class="city-collections-header">
+                    <h2 id="collections-title">Your collections</h2>
+                    <div class="save-controls">
+                        <button class="new-game-btn" onclick="showNewGameDialog()">Start New Collection</button>
+                        <button class="load-game-btn" onclick="showLoadGameDialog()" id="load-btn" disabled>Load Collection</button>
                     </div>
                 </div>
-            </div>
-
-            <!-- Quick Info -->
-            <div class="game-info">
-                <div class="info-card">
-                    <h4>🏪 Plant Store</h4>
-                    <p>Browse and purchase realistic carnivorous plant specimens</p>
-                </div>
-                <div class="info-card">
-                    <h4>🧬 Species Database</h4>
-                    <p>Dionaea, Nepenthes, Sarracenia, Cephalotus, Darlingtonia & more</p>
-                </div>
-                <div class="info-card">
-                    <h4>📊 Collection Management</h4>
-                    <p>Track health, growth, and care requirements</p>
-                </div>
-            </div>
-        </div>
+                <div class="save-slots" id="save-slots"></div>
+            </section>
+        </main>
     </div>
 
     <!-- New Game Dialog -->
     <div id="new-game-dialog" class="modal hidden">
         <div class="modal-content">
-            <h2>🌱 Start New Collection</h2>
+            <h2>Start a collection</h2>
             <div class="dialog-content">
-                <label for="collection-name">Collection Name:</label>
+                <label for="collection-name">Collection name</label>
                 <input type="text" id="collection-name" placeholder="Enter collection name..." maxlength="20">
                 
-                <label for="starting-money">Starting Budget:</label>
+                <label for="starting-money">Starting budget</label>
                 <select id="starting-money">
-                    <option value="100">Beginner - $100</option>
-                    <option value="250" selected>Intermediate - $250</option>
-                    <option value="500">Advanced - $500</option>
-                    <option value="1000">Expert - $1,000</option>
+                    <option value="100">Beginner - 100 coins</option>
+                    <option value="0" selected>Grow from seed - 0 coins</option>
+                    <option value="250">Intermediate - 250 coins</option>
+                    <option value="500">Advanced - 500 coins</option>
+                    <option value="1000">Expert - 1,000 coins</option>
                 </select>
                 
-                <label for="difficulty">Care Difficulty:</label>
+                <label for="difficulty">Care difficulty</label>
                 <select id="difficulty">
-                    <option value="easy">Easy - Forgiving care</option>
-                    <option value="normal" selected>Normal - Realistic care</option>
-                    <option value="hard">Hard - Expert level</option>
+                    <option value="easy">Easy - Faster growth, cheaper plants, more bugs</option>
+                    <option value="normal" selected>Normal - Standard growth, prices and risk</option>
+                    <option value="hard">Hard - Slower growth, higher prices, greater risk</option>
                 </select>
             </div>
             <div class="dialog-buttons">
@@ -126,7 +126,7 @@
     <!-- Load Game Dialog -->
     <div id="load-game-dialog" class="modal hidden">
         <div class="modal-content">
-            <h2>📂 Load Collection</h2>
+            <h2>Load a collection</h2>
             <div class="load-game-list" id="load-game-list">
                 <!-- Load game options populated by JavaScript -->
             </div>
@@ -146,8 +146,7 @@
                     <span id="last-saved">Last saved: Never</span>
                 </div>
                 <div class="top-controls">
-                    <div class="money-display">💰 $<span id="money-amount">250.00</span></div>
-                    <div class="coins-display">🪙 <span id="coins-amount">0</span> Coins</div>
+                    <div class="money-display">🪙 <span id="money-amount">0.00</span> coins</div>
                     <button onclick="toggleFullscreen()" class="fullscreen-btn">🔳 Fullscreen</button>
                     <button onclick="saveGame()" class="save-btn">💾 Save</button>
                     <button onclick="showMainMenuGlobal()" class="menu-btn">🏠 Main Menu</button>
@@ -175,7 +174,7 @@
                         <h3>🌿 3D Plant Environment</h3>
                         <div class="simulator-controls">
                             <div class="movement-instructions">
-                                <span>WASD to move • Mouse to look • Click to interact</span>
+                        <span>WASD to move • C: summon car • E: interact • H: help • T: travel</span>
                             </div>
                             <div class="environment-info">
                                 <span id="current-location">Greenhouse</span>
@@ -186,12 +185,27 @@
                     <div class="simulator-display" id="simulator-display">
                         <canvas id="three-canvas"></canvas>
                         <div class="crosshair"></div>
+                        <div class="atmosphere-status" id="atmosphere-status" role="status">DAY · MIST | F: FLASHLIGHT OFF</div>
+                        <button type="button" class="game-travel-btn" id="game-travel-btn">Travel</button>
+                        <button type="button" class="game-travel-btn game-admin-btn" id="game-admin-btn">Admin mode</button>
                         <div class="game-fullscreen-btn" id="game-fullscreen-btn" onclick="fullscreenGameWindow()">
                             ⛶
                         </div>
                         <div class="interaction-prompt" id="interaction-prompt" style="display: none;">
                             Press E to interact
                         </div>
+                        <div class="lake-popup" id="lake-popup" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+                        <div class="greenhouse-prompt" id="greenhouse-prompt" role="status" aria-live="polite" hidden></div>
+                        <aside class="market-hud" id="market-hud" hidden>
+                            <strong>LOWER PLANT MARKET</strong>
+                            <div id="market-status"></div>
+                        </aside>
+                        <div class="market-dialogue" id="market-dialogue" role="status" aria-live="polite" hidden></div>
+                        <div class="market-prompt" id="market-prompt" hidden></div>
+                        <div class="bug-status" id="bug-status" role="status" aria-live="polite" hidden></div>
+                        <div class="tiger-status" id="tiger-status" role="status" aria-live="polite" hidden></div>
+                        <div class="seed-status" id="seed-status" role="status" aria-live="polite" hidden></div>
+                        <div class="coin-reward" id="coin-reward" role="status" aria-live="polite" hidden></div>
                         <div class="tutorial-overlay" id="tutorial-overlay" style="display: block;">
                             <div class="tutorial-content">
                                 <button onclick="closeTutorialManually()" style="position: absolute; top: 10px; right: 10px; background: red; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer; z-index: 1000;">
@@ -214,13 +228,15 @@
                                             <p><strong>WASD or Arrow Keys</strong> - Move forward/back/left/right</p>
                                             <p><strong>Mouse</strong> - Look around (after clicking in game window)</p>
                                             <p><strong>Space</strong> - Jump</p>
+                                            <p><strong>F</strong> - Toggle flashlight</p>
+                                            <p><strong>Caps Lock + Space</strong> - Return from the hidden plot below the lake</p>
                                             <p><strong>Click</strong> - Enter mouse look mode</p>
                                             <p><strong>Escape</strong> - Exit mouse look mode</p>
                                         </div>
                                         
                                         <h4>🤝 Interaction Controls</h4>
                                         <div class="control-list">
-                                            <p><strong>E</strong> - Enter stores, talk to NPCs, use teleports</p>
+                                            <p><strong>E</strong> - Open/close greenhouse doors, enter stores, use teleports</p>
                                             <p><strong>G</strong> - Grab/pick up plants, use items</p>
                                             <p><strong>H</strong> - Show help menu</p>
                                         </div>
@@ -236,7 +252,7 @@
                                         
                                         <h4>💰 Auto-Earning System</h4>
                                         <div class="control-list">
-                                            <p>• You earn $0.01 every 0.1 seconds automatically!</p>
+                                            <p>• Collect coins and grow mature plants to sell for coins.</p>
                                             <p>• You earn 1 coin every 10 seconds for special services</p>
                                             <p>• Visit the bank to manage your money</p>
                                         </div>
@@ -302,30 +318,66 @@
     </div>
 
 
-    <script src="script.js"></script>
+    <div id="game-loading" class="game-loading" role="dialog" aria-modal="true" aria-label="Loading game" tabindex="-1" hidden>
+        <div class="game-load-progress" role="status">
+            <span class="game-load-spinner" aria-hidden="true"></span>
+            <div>loading<span class="game-load-dots" aria-hidden="true"><span style="--dots-delay:.5s">.</span><span style="--dots-delay:1s">..</span><span style="--dots-delay:1.5s">...</span></span></div>
+        </div>
+        <div class="game-load-failure" hidden>
+            <p role="alert">failed to load, please try again later or clear up browser space.</p>
+            <button type="button" class="city-primary">Return to menu</button>
+        </div>
+    </div>
+    <script src="game-loading.js"></script>
+    <script src="script.js?v=game-load-1"></script>
     <script>
         // Initialize game when page loads
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             console.log('🚀 Page loaded, initializing game...');
             
             // Test if PlantCollectionManager3D exists
             if (typeof PlantCollectionManager3D !== 'undefined') {
                 console.log('✅ PlantCollectionManager3D found');
                 init();
+                const pending=sessionStorage.getItem('cp_pending_collection');
+                sessionStorage.removeItem('cp_pending_collection');
+                const deadline=Number(sessionStorage.getItem(GameLoading.deadlineKey));
+                sessionStorage.removeItem(GameLoading.deadlineKey);
+                if(pending!==null&&/^\d+$/.test(pending))window.game.loadGame(Number(pending),null,deadline||undefined);
+                else {
+                    const headers=await window.game.collectionsReady,last=CollectionStore.local('cp_last_collection');
+                    if(last!==null&&/^\d+$/.test(last)&&headers.has(Number(last)))window.game.selectSaveSlot(Number(last));
+                }
             } else {
                 console.error('❌ PlantCollectionManager3D not found!');
                 console.error('Check browser console for script loading errors');
             }
         });
         
-        // Working 3D Game - COMPLETELY REWRITTEN
-        function startWorkingGame() {
-            console.log('🎮 Starting ENHANCED 3D Carnivorous Plants Paradise...');
+        // Single current game implementation, shared by quick start and saved collections.
+        async function launchNurseryGame(loading) {
+            if (window.activeNurseryGame) { window.activeNurseryGame.resume(); return true; }
+            if (!loading) return GameLoading.run(launchNurseryGame);
+            const profiles={
+                easy:{label:'Easy',growth:1.3,purchase:.8,hamataRisk:.1,smallBugSeconds:24,bigBugSeconds:48},
+                normal:{label:'Normal',growth:1,purchase:1,hamataRisk:.25,smallBugSeconds:30,bigBugSeconds:60},
+                hard:{label:'Hard',growth:.75,purchase:1.1,hamataRisk:.4,smallBugSeconds:40,bigBugSeconds:80}
+            };
+            const collection=window.game?.gameData;
+            const restoreWorldRandom=NurserySave.beginWorld(collection);
+            window.nurseryDifficulty=Object.freeze(profiles[collection?.difficulty]||profiles.normal);
+            if(window.game)window.game.currentScreen='game-screen';
+            document.getElementById('money-amount').textContent=Number(collection?.money||0).toFixed(2);
+            document.getElementById('collection-title').textContent=collection?.collectionName||'City Life Sim';
+            document.body.classList.add('game-active');
+            console.log('Starting City Life Sim');
             
             try {
                 // Show game screen
                 document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
                 document.getElementById('game-screen').style.display = 'block';
+                document.getElementById('game-screen').classList.remove('hidden');
+                document.getElementById('game-screen').classList.add('active');
                 
                 // Close tutorial
                 const tutorial = document.getElementById('tutorial-overlay');
@@ -334,16 +386,39 @@
                 // Create massive tropical island scene
                 const canvas = document.getElementById('three-canvas');
                 const scene = new THREE.Scene();
-                scene.background = new THREE.Color(0x87CEEB); // Beautiful sky blue
-                scene.fog = new THREE.Fog(0x87CEEB, 50, 200); // Longer view distance
+                scene.background = new THREE.Color(0x87ceeb);
+                scene.fog = new THREE.Fog(0x87ceeb, 100, 250);
                 
                 const camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 500);
                 camera.position.set(0, 2, 5);
+
+                // This is the open blue lake ringed with rocks, away from the plant tables.
+                // Share its dimensions between the water, island opening and drop trigger.
+                const blueLakeLayout = { x: -25, z: 0, radius: 8, segments: 16 };
+                const greenhouseLayouts = [
+                    { x: 0, z: -25, width: 20, depth: 15, name: 'Main Greenhouse', rearOpening:BackupGreenhouse.rearOpening },
+                    { x: -31, z: -22, width: 15, depth: 12, name: 'West Greenhouse' },
+                    { x: 30, z: -10, width: 15, depth: 12, name: 'East Greenhouse' },
+                    { x: -20, z: 25, width: 12, depth: 10, name: 'Southwest Greenhouse' },
+                    { x: 20, z: 25, width: 12, depth: 10, name: 'Southeast Greenhouse' }
+                ];
                 
-                const renderer = new THREE.WebGLRenderer({ canvas: canvas });
-                renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+                const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+                renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
                 renderer.shadowMap.enabled = true;
                 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                // Keep the game and its popup aligned when entering or leaving fullscreen.
+                const gameDisplay = document.getElementById('simulator-display');
+                const gameResizeObserver = new ResizeObserver(() => {
+                    const width = gameDisplay.clientWidth;
+                    const height = gameDisplay.clientHeight;
+                    if (width === 0 || height === 0) return;
+                    camera.aspect = width / height;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(width, height, false);
+                });
+                gameResizeObserver.observe(gameDisplay);
                 
                 // ENHANCED LIGHTING SYSTEM
                 const ambientLight = new THREE.AmbientLight(0x404040, 0.7);
@@ -354,6 +429,8 @@
                 sunLight.castShadow = true;
                 sunLight.shadow.mapSize.width = 4096;
                 sunLight.shadow.mapSize.height = 4096;
+                sunLight.shadow.bias = -0.0005;
+                sunLight.shadow.normalBias = 0.025;
                 scene.add(sunLight);
                 
                 // Warm lighting for tropical feel
@@ -362,327 +439,304 @@
                 scene.add(warmLight);
                 
                 // MASSIVE TROPICAL ISLAND (100x100 units!)
-                const islandGeometry = new THREE.PlaneGeometry(100, 100);
+                const islandOutline = new THREE.Shape();
+                islandOutline.moveTo(-50, -50);
+                islandOutline.lineTo(50, -50);
+                islandOutline.lineTo(50, 50);
+                islandOutline.lineTo(-50, 50);
+                islandOutline.closePath();
+
+                // Shape coordinates become (x, -z) after rotating onto the ground.
+                const blueLakeOpening = new THREE.Path();
+                for (let i = 0; i < blueLakeLayout.segments; i++) {
+                    const angle = -i / blueLakeLayout.segments * Math.PI * 2;
+                    const x = blueLakeLayout.x + Math.cos(angle) * blueLakeLayout.radius;
+                    const y = -blueLakeLayout.z + Math.sin(angle) * blueLakeLayout.radius;
+                    if (i === 0) blueLakeOpening.moveTo(x, y);
+                    else blueLakeOpening.lineTo(x, y);
+                }
+                blueLakeOpening.closePath();
+                islandOutline.holes.push(blueLakeOpening);
+                // Each greenhouse owns its floor; remove the coplanar grass underneath it.
+                for (const house of greenhouseLayouts) {
+                    const hole = new THREE.Path();
+                    hole.moveTo(house.x - house.width / 2, -house.z - house.depth / 2);
+                    hole.lineTo(house.x + house.width / 2, -house.z - house.depth / 2);
+                    const rear=-house.z+house.depth/2;
+                    hole.lineTo(house.x+house.width/2,rear);
+                    if(house.rearOpening){
+                        const half=house.rearOpening/2+.16,top=BackupGreenhouse.topX,end=49.98;
+                        const center=BackupGreenhouse.centerAt(-end);
+                        hole.lineTo(top+half,rear);hole.lineTo(center+half,end);
+                        hole.lineTo(center-half,end);hole.lineTo(top-half,rear);
+                    }
+                    hole.lineTo(house.x-house.width/2,rear);
+                    hole.closePath();
+                    islandOutline.holes.push(hole);
+                }
+                const islandGeometry = new THREE.ShapeGeometry(islandOutline);
                 const islandMaterial = new THREE.MeshLambertMaterial({ color: 0x2d5016 }); // Rich green
                 const island = new THREE.Mesh(islandGeometry, islandMaterial);
                 island.rotation.x = -Math.PI / 2;
                 island.receiveShadow = true;
                 scene.add(island);
                 
-                // BEAUTIFUL PATHWAYS
-                const pathMaterial = new THREE.MeshLambertMaterial({ color: 0xDEB887 }); // Sandy path
-                const mainPath = new THREE.Mesh(new THREE.PlaneGeometry(4, 80), pathMaterial);
-                mainPath.rotation.x = -Math.PI / 2;
-                mainPath.position.set(0, 0.01, 0);
-                scene.add(mainPath);
-                
-                // Cross paths for exploration
-                const crossPath1 = new THREE.Mesh(new THREE.PlaneGeometry(60, 3), pathMaterial);
-                crossPath1.rotation.x = -Math.PI / 2;
-                crossPath1.position.set(0, 0.01, -20);
-                scene.add(crossPath1);
-                
-                const crossPath2 = new THREE.Mesh(new THREE.PlaneGeometry(60, 3), pathMaterial);
-                crossPath2.rotation.x = -Math.PI / 2;
-                crossPath2.position.set(0, 0.01, 20);
-                scene.add(crossPath2);
-                
-                // MULTIPLE GREENHOUSE STRUCTURES
-                const createGreenhouse = (x, z, width, depth, color) => {
-                    const glassMaterial = new THREE.MeshLambertMaterial({ 
-                        color: color, 
-                        transparent: true, 
-                        opacity: 0.3 
-                    });
-                    
-                    // Greenhouse frame
-                    const frameMaterial = new THREE.MeshLambertMaterial({ color: 0x2d5016 });
-                    
-                    // Walls
-                    const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(width, 6), glassMaterial);
-                    frontWall.position.set(x, 3, z + depth/2);
-                    scene.add(frontWall);
-                    
-                    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(width, 6), glassMaterial);
-                    backWall.position.set(x, 3, z - depth/2);
-                    backWall.rotation.y = Math.PI;
-                    scene.add(backWall);
-                    
-                    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(depth, 6), glassMaterial);
-                    leftWall.position.set(x - width/2, 3, z);
-                    leftWall.rotation.y = Math.PI / 2;
-                    scene.add(leftWall);
-                    
-                    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(depth, 6), glassMaterial);
-                    rightWall.position.set(x + width/2, 3, z);
-                    rightWall.rotation.y = -Math.PI / 2;
-                    scene.add(rightWall);
-                    
-                    // Frame posts
-                    for (let i = 0; i <= 4; i++) {
-                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), frameMaterial);
-                        post.position.set(x - width/2 + i * width/4, 3, z - depth/2);
-                        post.castShadow = true;
-                        scene.add(post);
+                // Clip outdoor paths at greenhouse walls so they cannot fight with the indoor floors.
+                const pathMaterial = new THREE.MeshLambertMaterial({ color: 0xDEB887 });
+                const addSurfacePath = (x, z, width, depth) => {
+                    let pieces = [{ left: x - width / 2, right: x + width / 2,
+                        back: z - depth / 2, front: z + depth / 2 }];
+                    for (const house of greenhouseLayouts) {
+                        const cut = { left: house.x - house.width / 2, right: house.x + house.width / 2,
+                            back: house.z - house.depth / 2, front: house.z + house.depth / 2 };
+                        const next = [];
+                        for (const piece of pieces) {
+                            const left = Math.max(piece.left, cut.left), right = Math.min(piece.right, cut.right);
+                            const back = Math.max(piece.back, cut.back), front = Math.min(piece.front, cut.front);
+                            if (left >= right || back >= front) { next.push(piece); continue; }
+                            if (piece.left < left) next.push({ ...piece, right: left });
+                            if (piece.right > right) next.push({ ...piece, left: right });
+                            if (piece.back < back) next.push({ left, right, back: piece.back, front: back });
+                            if (piece.front > front) next.push({ left, right, back: front, front: piece.front });
+                        }
+                        pieces = next;
+                    }
+                    for (const piece of pieces) {
+                        const path = new THREE.Mesh(new THREE.PlaneGeometry(
+                            piece.right - piece.left, piece.front - piece.back), pathMaterial);
+                        path.name = 'outdoor-path';
+                        path.rotation.x = -Math.PI / 2;
+                        path.position.set((piece.left + piece.right) / 2, 0.01, (piece.back + piece.front) / 2);
+                        scene.add(path);
                     }
                 };
-                
-                // Create 5 different greenhouses
-                createGreenhouse(0, -25, 20, 15, 0xccffcc);     // Main greenhouse (green tint)
-                createGreenhouse(-30, -10, 15, 12, 0xffcccc);   // Pink tint
-                createGreenhouse(30, -10, 15, 12, 0xccccff);    // Blue tint
-                createGreenhouse(-20, 25, 12, 10, 0xffffcc);    // Yellow tint
-                createGreenhouse(20, 25, 12, 10, 0xffccff);     // Purple tint
-                
-                // TROPICAL PALM TREES for atmosphere
-                const createPalmTree = (x, z) => {
-                    // Trunk
-                    const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.5, 8, 8);
-                    const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
-                    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-                    trunk.position.set(x, 4, z);
-                    trunk.castShadow = true;
-                    scene.add(trunk);
-                    
-                    // Palm fronds
-                    for (let i = 0; i < 8; i++) {
-                        const frondGeometry = new THREE.PlaneGeometry(1, 6);
-                        const frondMaterial = new THREE.MeshLambertMaterial({ 
-                            color: 0x228B22, 
-                            side: THREE.DoubleSide 
-                        });
-                        const frond = new THREE.Mesh(frondGeometry, frondMaterial);
-                        frond.position.set(x, 8, z);
-                        frond.rotation.y = (i / 8) * Math.PI * 2;
-                        frond.rotation.x = -0.3;
-                        scene.add(frond);
-                    }
-                };
-                
-                // Add palm trees around the island
-                for (let i = 0; i < 15; i++) {
-                    const x = (Math.random() - 0.5) * 80;
-                    const z = (Math.random() - 0.5) * 80;
-                    if (Math.abs(x) > 15 || Math.abs(z) > 15) { // Don't place in center area
-                        createPalmTree(x, z);
-                    }
+                addSurfacePath(0, 0, 4, 80);
+                addSurfacePath(0, -20, 60, 3);
+                addSurfacePath(0, 20, 60, 3);
+
+                // Enclosed greenhouses, detailed carnivorous plants and natural palm canopies.
+                addSurfacePath(26,0,48,4.6);
+                await loading.checkpoint();
+                const surfaceGarden = new SurfaceGarden(scene);
+                for (const house of greenhouseLayouts) {
+                    surfaceGarden.createGreenhouse(house.x, house.z, house.width, house.depth, house.name,house.rearOpening);
                 }
-                
-                // MASSIVE PLANT COLLECTION
-                const plantColors = [
-                    0xff4444, 0x44ff44, 0x4444ff, 0xffff44, 0xff44ff, 0x44ffff,
-                    0xff8844, 0x88ff44, 0x4488ff, 0xff4488, 0x88ff88, 0x8844ff
-                ];
-                
-                // Central display area with organized plant stations
-                const createPlantStation = (centerX, centerZ, stationSize) => {
-                    // Station platform
-                    const platformGeometry = new THREE.CylinderGeometry(stationSize, stationSize, 0.2, 8);
-                    const platformMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
-                    const platform = new THREE.Mesh(platformGeometry, platformMaterial);
-                    platform.position.set(centerX, 0.1, centerZ);
-                    platform.castShadow = true;
-                    scene.add(platform);
-                    
-                    // Pots on the platform
-                    const potCount = Math.floor(stationSize * 2);
-                    for (let i = 0; i < potCount; i++) {
-                        const angle = (i / potCount) * Math.PI * 2;
-                        const radius = stationSize * 0.7;
-                        const potX = centerX + Math.cos(angle) * radius;
-                        const potZ = centerZ + Math.sin(angle) * radius;
-                        
-                        const potSize = 0.15 + Math.random() * 0.15;
-                        const pot = new THREE.Mesh(
-                            new THREE.CylinderGeometry(potSize, potSize * 0.8, potSize * 1.5),
-                            new THREE.MeshLambertMaterial({ color: plantColors[i % plantColors.length] })
-                        );
-                        
-                        pot.position.set(potX, 0.3 + potSize * 0.75, potZ);
-                        pot.userData = { 
-                            type: 'carnivorous_plant',
-                            species: ['dionaea', 'nepenthes', 'sarracenia', 'drosera'][i % 4],
-                            originalColor: plantColors[i % plantColors.length],
-                            interactable: true,
-                            canKnockOver: true
-                        };
-                        pot.castShadow = true;
-                        scene.add(pot);
-                        
-                        // Add realistic carnivorous plant inside pot
-                        const createRealisticPlant = (species, potX, potY, potZ, potSize) => {
-                            const plantGroup = new THREE.Group();
-                            
-                            switch(species) {
-                                case 'dionaea': // Venus Flytrap
-                                    // Multiple traps
-                                    for (let t = 0; t < 3; t++) {
-                                        const trapGroup = new THREE.Group();
-                                        
-                                        // Trap lobes (mouth)
-                                        const lobe1 = new THREE.Mesh(
-                                            new THREE.SphereGeometry(potSize * 0.3, 8, 6),
-                                            new THREE.MeshLambertMaterial({ color: 0x90EE90 })
-                                        );
-                                        lobe1.scale.set(1, 0.3, 1.5);
-                                        
-                                        const lobe2 = new THREE.Mesh(
-                                            new THREE.SphereGeometry(potSize * 0.3, 8, 6),
-                                            new THREE.MeshLambertMaterial({ color: 0xFF69B4 })
-                                        );
-                                        lobe2.scale.set(1, 0.3, 1.5);
-                                        lobe2.position.y = potSize * 0.2;
-                                        
-                                        // Trigger hairs
-                                        for (let h = 0; h < 3; h++) {
-                                            const hair = new THREE.Mesh(
-                                                new THREE.CylinderGeometry(0.005, 0.005, potSize * 0.4, 3),
-                                                new THREE.MeshLambertMaterial({ color: 0x000000 })
-                                            );
-                                            hair.position.set((h-1) * potSize * 0.1, potSize * 0.1, 0);
-                                            trapGroup.add(hair);
-                                        }
-                                        
-                                        trapGroup.add(lobe1);
-                                        trapGroup.add(lobe2);
-                                        
-                                        // Position traps around pot
-                                        const angle = (t / 3) * Math.PI * 2;
-                                        trapGroup.position.set(
-                                            Math.cos(angle) * potSize * 0.3,
-                                            0,
-                                            Math.sin(angle) * potSize * 0.3
-                                        );
-                                        plantGroup.add(trapGroup);
-                                    }
-                                    break;
-                                    
-                                case 'nepenthes': // Pitcher Plant
-                                    // Vine
-                                    const vine = new THREE.Mesh(
-                                        new THREE.CylinderGeometry(0.01, 0.02, potSize * 2, 6),
-                                        new THREE.MeshLambertMaterial({ color: 0x228B22 })
-                                    );
-                                    vine.position.y = potSize;
-                                    plantGroup.add(vine);
-                                    
-                                    // Hanging pitcher
-                                    const pitcher = new THREE.Mesh(
-                                        new THREE.CylinderGeometry(potSize * 0.25, potSize * 0.35, potSize * 0.8, 8),
-                                        new THREE.MeshLambertMaterial({ color: 0x8B0000 })
-                                    );
-                                    pitcher.position.set(potSize * 0.4, potSize * 1.2, 0);
-                                    
-                                    // Pitcher lid
-                                    const lid = new THREE.Mesh(
-                                        new THREE.SphereGeometry(potSize * 0.3, 8, 6),
-                                        new THREE.MeshLambertMaterial({ color: 0x90EE90 })
-                                    );
-                                    lid.scale.set(1, 0.3, 1);
-                                    lid.position.set(potSize * 0.4, potSize * 1.6, 0);
-                                    
-                                    plantGroup.add(pitcher);
-                                    plantGroup.add(lid);
-                                    break;
-                                    
-                                case 'sarracenia': // Trumpet Pitcher
-                                    const trumpet = new THREE.Mesh(
-                                        new THREE.CylinderGeometry(potSize * 0.15, potSize * 0.25, potSize * 1.5, 8),
-                                        new THREE.MeshLambertMaterial({ color: 0x800080 })
-                                    );
-                                    trumpet.position.y = potSize * 0.75;
-                                    
-                                    // Hood
-                                    const hood = new THREE.Mesh(
-                                        new THREE.SphereGeometry(potSize * 0.2, 8, 6),
-                                        new THREE.MeshLambertMaterial({ color: 0xFF0000 })
-                                    );
-                                    hood.scale.set(1, 0.4, 1);
-                                    hood.position.y = potSize * 1.4;
-                                    
-                                    plantGroup.add(trumpet);
-                                    plantGroup.add(hood);
-                                    break;
-                                    
-                                case 'drosera': // Sundew
-                                default:
-                                    // Central rosette
-                                    for (let l = 0; l < 8; l++) {
-                                        const leaf = new THREE.Mesh(
-                                            new THREE.PlaneGeometry(potSize * 0.8, potSize * 0.1),
-                                            new THREE.MeshLambertMaterial({ 
-                                                color: 0x32CD32,
-                                                side: THREE.DoubleSide 
-                                            })
-                                        );
-                                        
-                                        const angle = (l / 8) * Math.PI * 2;
-                                        leaf.position.set(
-                                            Math.cos(angle) * potSize * 0.3,
-                                            potSize * 0.1,
-                                            Math.sin(angle) * potSize * 0.3
-                                        );
-                                        leaf.rotation.y = angle;
-                                        leaf.rotation.x = -0.3;
-                                        
-                                        // Dewdrops (tentacles)
-                                        for (let d = 0; d < 5; d++) {
-                                            const dewdrop = new THREE.Mesh(
-                                                new THREE.SphereGeometry(0.02, 4, 4),
-                                                new THREE.MeshLambertMaterial({ 
-                                                    color: 0x00CED1,
-                                                    transparent: true,
-                                                    opacity: 0.8
-                                                })
-                                            );
-                                            dewdrop.position.set(
-                                                Math.cos(angle) * potSize * (0.2 + d * 0.1),
-                                                potSize * 0.15,
-                                                Math.sin(angle) * potSize * (0.2 + d * 0.1)
-                                            );
-                                            plantGroup.add(dewdrop);
-                                        }
-                                        
-                                        plantGroup.add(leaf);
-                                    }
-                                    break;
-                            }
-                            
-                            plantGroup.position.set(potX, potY + potSize * 0.8, potZ);
-                            return plantGroup;
-                        };
-                        
-                        const realisticPlant = createRealisticPlant(
-                            pot.userData.species, 
-                            potX, 
-                            0.3, 
-                            potZ, 
-                            potSize
-                        );
-                        scene.add(realisticPlant);
-                    }
-                };
-                
-                // Create multiple plant stations
-                createPlantStation(0, 0, 4);     // Central large station
-                createPlantStation(-15, -15, 3); // Southwest station
-                createPlantStation(15, -15, 3);  // Southeast station
-                createPlantStation(-15, 15, 3);  // Northwest station
-                createPlantStation(15, 15, 3);   // Northeast station
-                createPlantStation(0, -30, 2);   // South station
-                createPlantStation(0, 30, 2);    // North station
-                
+
+                // Keep trees clear of walls, entrances and the rock-ringed lake.
+                let treeCount = 0;
+                for (let attempt = 0; attempt < 160 && treeCount < 12; attempt++) {
+                    const x = (Math.random() - 0.5) * 86;
+                    const z = (Math.random() - 0.5) * 86;
+                    const nearGreenhouse = surfaceGarden.greenhouses.some(house =>
+                        Math.abs(x - house.x) < house.width / 2 + 4 &&
+                        Math.abs(z - house.z) < house.depth / 2 + 4
+                    );
+                    const nearLake = Math.hypot(x - blueLakeLayout.x, z - blueLakeLayout.z) < 11;
+                    if (nearGreenhouse || nearLake || (Math.abs(x) < 6 && Math.abs(z) < 14)) continue;
+                    surfaceGarden.createPalmTree(x, z, 6 + Math.random() * 2.5);
+                    treeCount++;
+                }
+                surfaceGarden.createPlantStation(0, 0, 4);
+                surfaceGarden.createPlantStation(-15, -12, 3);
+                surfaceGarden.createPlantStation(15, -15, 3);
+                surfaceGarden.createPlantStation(-15, 15, 3);
+                surfaceGarden.createPlantStation(15, 15, 3);
+                surfaceGarden.createPlantStation(0, -30, 2);
+                surfaceGarden.createPlantStation(0, 30, 2);
+                // Dedicated temperate bog collection: never included in jungle generation.
+                surfaceGarden.createPottedPlant(-3,.03,-25,'cephalotus',1.3);
+                surfaceGarden.createPottedPlant(3,.03,-25,'darlingtonia',1);
+
                 // INTERACTIVE FEATURES
-                // Water features
-                const waterGeometry = new THREE.CylinderGeometry(8, 8, 0.5, 16);
+                // The large lake is also the entrance to a hidden underground garden.
+                const waterGeometry = new THREE.CylinderGeometry(
+                    blueLakeLayout.radius, blueLakeLayout.radius, 0.5, blueLakeLayout.segments
+                );
                 const waterMaterial = new THREE.MeshLambertMaterial({ 
                     color: 0x4488ff, 
                     transparent: true, 
                     opacity: 0.7 
                 });
-                const pond = new THREE.Mesh(waterGeometry, waterMaterial);
-                pond.position.set(-25, 0.25, 0);
-                scene.add(pond);
+                const blueLake = new THREE.Mesh(waterGeometry, waterMaterial);
+                blueLake.name = 'blue-lake-entrance';
+                blueLake.position.set(blueLakeLayout.x, 0.25, blueLakeLayout.z);
+                blueLake.userData = { type: 'drop_lake', name: 'Blue Lake' };
+                scene.add(blueLake);
+                blueLake.updateMatrixWorld(true);
+
+                const dropLakeCenter = blueLake.position.clone();
+                dropLakeCenter.y = 0;
+                const dropLakeRadius = blueLake.geometry.parameters.radiusTop;
+                const blueLakeSurfaceY = blueLake.position.y + blueLake.geometry.parameters.height / 2;
+                const lakeEntryRay = new THREE.Raycaster();
+                const lakeEntryDirection = new THREE.Vector3(0, -1, 0);
+                const lakeEntryOrigin = new THREE.Vector3();
+                const hiddenPlotSurfaceY = -18;
+                const hiddenPlotStandingY = hiddenPlotSurfaceY + 2;
+                // A 200-unit-wide lower world: twice the upper island's width.
+                const hiddenPlotRadius = 155;
+
+                // LAND PLOT BELOW THE LAKE
+                const hiddenPlot = new THREE.Group();
+                hiddenPlot.name = 'Hidden Lake Garden';
+
+                const hiddenGround = new THREE.Mesh(
+                    new THREE.CylinderGeometry(hiddenPlotRadius, hiddenPlotRadius, 1, 48),
+                    new THREE.MeshLambertMaterial({ color: 0x315c2b })
+                );
+                hiddenGround.position.set(dropLakeCenter.x, hiddenPlotSurfaceY - 0.5, dropLakeCenter.z);
+                hiddenGround.receiveShadow = true;
+                hiddenPlot.add(hiddenGround);
+
+                // A cave roof hides the underside of the surface world but leaves a lake-sized opening.
+                const caveCeiling = new THREE.Mesh(
+                    new THREE.RingGeometry(dropLakeRadius, hiddenPlotRadius + 8, 64),
+                    new THREE.MeshLambertMaterial({ color: 0x252c27, side: THREE.DoubleSide })
+                );
+                caveCeiling.rotation.x = -Math.PI / 2;
+                // Well above the tallest jungle canopy, rather than cutting across treetops.
+                caveCeiling.position.set(dropLakeCenter.x, 42, dropLakeCenter.z);
+                hiddenPlot.add(caveCeiling);
+                caveCeiling.name='High opaque cavern ceiling';
+                // Hide the upper world separately below; do not install a low roof
+                // through the jungle canopy just to cover the surface's underside.
+
+                // The blue stone shaft makes the fall visibly connect the lake to the garden.
+                const lakeShaft = new THREE.Mesh(
+                    new THREE.CylinderGeometry(dropLakeRadius, dropLakeRadius, 8.5, 32, 1, true),
+                    new THREE.MeshLambertMaterial({
+                        color: 0x244f66,
+                        transparent: true,
+                        opacity: 0.72,
+                        side: THREE.BackSide
+                    })
+                );
+                lakeShaft.position.set(dropLakeCenter.x, -4.25, dropLakeCenter.z);
+                hiddenPlot.add(lakeShaft);
+
+                const shaftRim = new THREE.Mesh(
+                    new THREE.TorusGeometry(dropLakeRadius, 0.65, 10, 48),
+                    new THREE.MeshLambertMaterial({ color: 0x454944 })
+                );
+                shaftRim.rotation.x = Math.PI / 2;
+                shaftRim.position.set(dropLakeCenter.x, -8.55, dropLakeCenter.z);
+                hiddenPlot.add(shaftRim);
+
+                // Soft colored lights make the lower plot feel like its own place.
+                const caveLight = new THREE.PointLight(0x9ee7ff, 0.45, hiddenPlotRadius * 2);
+                caveLight.position.set(dropLakeCenter.x, hiddenPlotSurfaceY + 8, dropLakeCenter.z);
+                hiddenPlot.add(caveLight);
+
+                const warmGardenLight = new THREE.PointLight(0x9dff8a, 0.3, 32);
+                warmGardenLight.position.set(dropLakeCenter.x, hiddenPlotSurfaceY + 3, dropLakeCenter.z + 5);
+                hiddenPlot.add(warmGardenLight);
+
+                // Light the expanded outer garden so its extra space can be explored.
+                for (let i = 0; i < 4; i++) {
+                    const angle = i / 4 * Math.PI * 2 + Math.PI / 4;
+                    const gardenLight = new THREE.PointLight(0x6bcfd2, 0.32, 65);
+                    gardenLight.position.set(
+                        dropLakeCenter.x + Math.cos(angle) * 45,
+                        hiddenPlotSurfaceY + 5,
+                        dropLakeCenter.z + Math.sin(angle) * 45
+                    );
+                    hiddenPlot.add(gardenLight);
+                }
+
+                // Rock walls mark the playable edge of the underground land.
+                const caveRockMaterial = new THREE.MeshLambertMaterial({ color: 0x4c4946 });
+                const perimeterRockCount = 200;
+                for (let i = 0; i < perimeterRockCount; i++) {
+                    const angle = (i / perimeterRockCount) * Math.PI * 2;
+                    if(Math.abs(angle-Math.PI/4)<.055)continue; // Leave a genuine opening behind the ocean arch.
+                    const rock = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(1.2 + Math.random() * 0.9, 0),
+                        caveRockMaterial
+                    );
+                    rock.scale.y = 1.5 + Math.random();
+                    rock.position.set(
+                        dropLakeCenter.x + Math.cos(angle) * (hiddenPlotRadius - 0.5),
+                        hiddenPlotSurfaceY + 1,
+                        dropLakeCenter.z + Math.sin(angle) * (hiddenPlotRadius - 0.5)
+                    );
+                    rock.rotation.set(Math.random(), Math.random(), Math.random());
+                    rock.castShadow = true;
+                    hiddenPlot.add(rock);
+                }
+
+                // Keep the entrance beds and add more gardens across the larger floor.
+                const soilMaterial = new THREE.MeshLambertMaterial({ color: 0x5b3824 });
+                const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x54c45e });
+                [
+                    [-4.5, -4], [4.5, -4], [-4.5, 4], [4.5, 4],
+                    [-16, -12], [0, -19], [16, -12],
+                    [-19, 5], [19, 5], [-38, 5], [38, 5]
+                ].forEach(([offsetX, offsetZ]) => {
+                    const bed = new THREE.Mesh(new THREE.BoxGeometry(5, 0.45, 3), soilMaterial);
+                    bed.position.set(
+                        dropLakeCenter.x + offsetX,
+                        hiddenPlotSurfaceY + 0.22,
+                        dropLakeCenter.z + offsetZ
+                    );
+                    bed.castShadow = true;
+                    bed.receiveShadow = true;
+                    hiddenPlot.add(bed);
+
+                    for (let row = -1; row <= 1; row++) {
+                        const plant = new THREE.Group();
+                        const stem = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.05, 0.08, 0.8, 6),
+                            leafMaterial
+                        );
+                        stem.position.y = 0.4;
+                        plant.add(stem);
+
+                        const trap = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.28, 8, 6),
+                            new THREE.MeshLambertMaterial({ color: row === 0 ? 0xff6688 : 0x7be06f })
+                        );
+                        trap.scale.set(1.4, 0.55, 1);
+                        trap.position.y = 0.85;
+                        plant.add(trap);
+
+                        plant.position.set(
+                            dropLakeCenter.x + offsetX + row * 1.4,
+                            hiddenPlotSurfaceY + 0.45,
+                            dropLakeCenter.z + offsetZ
+                        );
+                        hiddenPlot.add(plant);
+                    }
+                });
+
+                // A glowing return marker reinforces the keyboard escape hint.
+                const returnMarker = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.25, 0.15, 12, 32),
+                    new THREE.MeshBasicMaterial({ color: 0x7dfff2 })
+                );
+                returnMarker.rotation.x = Math.PI / 2;
+                returnMarker.position.set(dropLakeCenter.x, hiddenPlotSurfaceY + 0.08, dropLakeCenter.z);
+                hiddenPlot.add(returnMarker);
+
+                scene.add(hiddenPlot);
+                await loading.checkpoint();
+                const lowerMarket = new LowerMarket(
+                    scene, camera, surfaceGarden, dropLakeCenter, hiddenPlotSurfaceY, hiddenPlotRadius
+                );
+                const lowerJungle = new LowerJungle(scene, surfaceGarden, lowerMarket);
+                const jungleBugs = new JungleBugs(scene, camera, surfaceGarden, lowerJungle, lowerMarket);
+                const plantSeeds = new PlantSeeds(scene, camera, surfaceGarden, lowerMarket, lowerJungle, jungleBugs);
+                const propagation = new NurseryPropagation(scene,camera,surfaceGarden,lowerMarket,plantSeeds);
+                const jungleTiger = new JungleTiger(scene, camera, lowerJungle, lowerMarket);
+                const ocean = new OceanLayer(scene,camera,lowerMarket);
+                const lowerCollectibles = new LowerCollectibles(scene,camera,lowerMarket,lowerJungle,jungleTiger);
+                const atmosphere = new WorldAtmosphere(scene, camera, surfaceGarden,
+                    { ambient: ambientLight, sun: sunLight, warm: warmLight }, blueLake, shaftRim, lakeShaft);
+                atmosphere.jungle = lowerJungle;atmosphere.backup=lowerMarket.backup;
+                const lifecycle = new PlantLifecycle(surfaceGarden, atmosphere, lowerMarket);
+                lowerMarket.lifecycle = lifecycle;
+                const nepenthesVines = new NepenthesVines(surfaceGarden,lowerMarket,lowerJungle);
+                surfaceGarden.vines=nepenthesVines;
+                const groundCover = new GroundCover(scene, surfaceGarden, lowerMarket, lowerJungle);
                 
                 // Decorative rocks around pond
                 for (let i = 0; i < 12; i++) {
@@ -691,9 +745,9 @@
                     const rock = new THREE.Mesh(rockGeometry, rockMaterial);
                     const angle = (i / 12) * Math.PI * 2;
                     rock.position.set(
-                        -25 + Math.cos(angle) * 9,
+                        dropLakeCenter.x + Math.cos(angle) * (dropLakeRadius + 1),
                         0.3,
-                        Math.sin(angle) * 9
+                        dropLakeCenter.z + Math.sin(angle) * (dropLakeRadius + 1)
                     );
                     scene.add(rock);
                 }
@@ -712,74 +766,201 @@
                 
                 console.log('✅ Simple pond created successfully!');
                 
-                // SIMPLE DIVING MECHANICS (no complex objects - just camera movement)
-                let isInWater = false;
-                const waterLevel = 0; // Surface level of pond
-                const pondCenter = new THREE.Vector3(15, 0, 15);
-                const pondRadius = 8; // Larger radius for easier detection
-                
-                function checkWaterDiving() {
-                    const playerPos = camera.position;
-                    const distanceToPond = Math.sqrt((playerPos.x - pondCenter.x) ** 2 + (playerPos.z - pondCenter.z) ** 2);
-                    
-                    // Check if player is within pond area
-                    if (distanceToPond <= pondRadius) {
-                        if (!isInWater) {
-                            isInWater = true;
-                            console.log('💧 ENTERED WATER! Look up/down to dive!');
-                            scene.fog.color.setHex(0x4477aa); // More obvious blue tint
-                        }
-                        
-                        if (isInWater && !flyMode && !isDead) {
-                            // Get camera's look direction
-                            const lookDirection = new THREE.Vector3();
-                            camera.getWorldDirection(lookDirection);
-                            
-                            // If looking down, dive down
-                            if (lookDirection.y < -0.1) { // More sensitive
-                                playerPos.y -= 0.1; // Faster descent
-                                if (Math.random() < 0.05) console.log('⬇️ Diving...');
-                            }
-                            // If looking up, surface
-                            else if (lookDirection.y > 0.1) { // More sensitive
-                                playerPos.y += 0.1; // Faster ascent
-                                if (Math.random() < 0.05) console.log('⬆️ Surfacing...');
-                            }
-                            
-                            // Limit diving depth
-                            if (playerPos.y < -20) {
-                                playerPos.y = -20;
-                                console.log('🌊 Hit ocean floor!');
-                            }
-                            
-                            // Prevent going too high above water
-                            if (playerPos.y > waterLevel + 5) {
-                                playerPos.y = waterLevel + 5;
-                            }
-                        }
-                    } else if (isInWater) {
-                        // Left pond area
-                        isInWater = false;
-                        console.log('🏖️ LEFT WATER AREA!');
-                        scene.fog.color.setHex(0x87CEEB); // Restore original sky color
-                        
-                        // Surface if underwater
-                        if (playerPos.y < waterLevel) {
-                            playerPos.y = waterLevel + 1;
-                            console.log('🏄‍♀️ Auto-surfaced!');
-                        }
-                    }
-                }
+                // The smaller pond under the table is decorative: it never changes player height.
                 
                 // WORKING CONTROLS WITH PHYSICS
                 let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
                 let isLocked = false;
                 let isCrouching = false, isSprinting = false, isJumping = false;
                 let playerVelocity = { x: 0, y: 0, z: 0 };
+                let isFallingThroughLake = false;
+                let isBelowLake = false;
+                let lakeFallSpeed = 0;
+                let capsLockHeld = false;
+                let spaceHeld = false;
+                let lastCapsLockPressAt = -Infinity;
+                let lakeEntryCooldownUntil = 0;
+
+                // Render bubbles inside the canvas so they also work in canvas-only fullscreen.
+                // The camera carries them at the top of the view, like exhaled air rising past a mask.
+                const breathingBubbles = new THREE.Group();
+                breathingBubbles.name = 'underwater-breathing-bubbles';
+                breathingBubbles.visible = false;
+                camera.add(breathingBubbles);
+
+                const bubbleShellGeometry = new THREE.SphereGeometry(1, 10, 8);
+                const bubbleRimGeometry = new THREE.TorusGeometry(0.94, 0.045, 4, 20);
+                const bubbleGlintGeometry = new THREE.TorusGeometry(0.67, 0.065, 4, 10, Math.PI * 0.5);
+                const bubbleShellMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x94e9ff, transparent: true, opacity: 0.12,
+                    depthTest: false, depthWrite: false, fog: false
+                });
+                const bubbleRimMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xc5f6ff, transparent: true, opacity: 0.48,
+                    depthTest: false, depthWrite: false, fog: false
+                });
+                const bubbleGlintMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xf2ffff, transparent: true, opacity: 0.8,
+                    depthTest: false, depthWrite: false, fog: false
+                });
+                const bubbleCycleSeconds = 3.6;
+                const bubbleLifetimeSeconds = 2.5;
+                const bubblePool = [];
+                for (let i = 0; i < 26; i++) {
+                    const bubble = new THREE.Group();
+                    const shell = new THREE.Mesh(bubbleShellGeometry, bubbleShellMaterial);
+                    shell.renderOrder = 1000;
+                    bubble.add(shell);
+
+                    const rim = new THREE.Mesh(bubbleRimGeometry, bubbleRimMaterial);
+                    rim.position.z = 0.35;
+                    rim.renderOrder = 1001;
+                    bubble.add(rim);
+
+                    const glint = new THREE.Mesh(bubbleGlintGeometry, bubbleGlintMaterial);
+                    glint.rotation.z = Math.PI / 2;
+                    glint.position.set(-0.08, 0.08, 0.8);
+                    glint.renderOrder = 1002;
+                    bubble.add(glint);
+
+                    bubble.userData = {
+                        delay: (i / 26) * bubbleCycleSeconds,
+                        size: 0.011 + Math.random() * 0.019,
+                        drift: Math.random() * Math.PI * 2,
+                        stream: i % 2 === 0 ? -0.12 : 0.16
+                    };
+                    bubblePool.push(bubble);
+                    breathingBubbles.add(bubble);
+                }
+
+                function updateBreathingBubbles() {
+                    const underwater = isBelowLake ||
+                        (isFallingThroughLake && camera.position.y < blueLakeSurfaceY);
+                    breathingBubbles.visible = underwater && !isDead;
+                    if (!breathingBubbles.visible) return;
+
+                    const elapsed = performance.now() / 1000;
+                    const distanceFromEyes = 1.35;
+                    const halfViewHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * distanceFromEyes;
+                    const halfViewWidth = halfViewHeight * camera.aspect;
+                    bubblePool.forEach(bubble => {
+                        const age = (elapsed + bubble.userData.delay) % bubbleCycleSeconds;
+                        bubble.visible = age < bubbleLifetimeSeconds;
+                        if (!bubble.visible) return;
+
+                        const progress = age / bubbleLifetimeSeconds;
+                        const sway = Math.sin(age * 3 + bubble.userData.drift) * 0.035;
+                        bubble.position.set(
+                            (bubble.userData.stream + sway + progress * 0.035) * halfViewWidth,
+                            (0.35 + progress * 0.95) * halfViewHeight,
+                            -distanceFromEyes
+                        );
+                        // Bubbles expand as they rise and drift out above the screen.
+                        const size = bubble.userData.size * (0.65 + progress * 0.7);
+                        bubble.scale.set(size, size * (1 + Math.sin(age * 5) * 0.06), size);
+                    });
+                }
+
+                // One popup changes its message as the player approaches, falls and lands.
+                const lakePopup = document.getElementById('lake-popup');
+                const lakeMessages = {
+                    approach: '🌊 Step into the blue lake to reach the lower plant market.',
+                    falling: '↓ Falling through the lake… The plant market is waiting below!',
+                    below: '🌊 LOWER MARKET • E: seeds / buy / sell • G: carry plants • T: travel • H: help',
+                    vehicle: 'UNDER THE LAKE · Tunnel to the ocean · Lake shaft to the greenhouse gardens'
+                };
+                function setLakePopup(state) {
+                    if (lakePopup.dataset.state === state) return;
+                    lakePopup.dataset.state = state;
+                    lakePopup.textContent = lakeMessages[state] || '';
+                    lakePopup.hidden = state === 'hidden';
+                }
+                setLakePopup('hidden');
+
+                function getGroundLevel() {
+                    const eyeHeight=isCrouching?1.2:2;
+                    const step=lowerMarket.backup.stairFloor(camera.position,eyeHeight);
+                    if(step!==null)return step+eyeHeight;
+                    if(isBelowLake)return hiddenPlotSurfaceY+eyeHeight;
+                    return eyeHeight+surfaceCity.buildings.floorAt(camera.position,eyeHeight);
+                }
+
+                function beginLakeFall() {
+                    isFallingThroughLake = true;
+                    isJumping = false;
+                    flyMode = false;
+                    lakeFallSpeed = 0.18;
+                    playerVelocity.y = 0;
+                    document.getElementById('current-location').textContent = 'Falling beneath the lake...';
+                    setLakePopup('falling');
+                    console.log('🌊 The lake gave way! Falling to the hidden garden...');
+                }
+
+                function returnFromHiddenPlot() {
+                    if (!lowerMarket.canReturnToSurface()) return;
+                    camera.position.set(dropLakeCenter.x, 2, dropLakeCenter.z - 11);
+                    isBelowLake = false;
+                    isFallingThroughLake = false;
+                    isJumping = false;
+                    isCrouching = false;
+                    lakeFallSpeed = 0;
+                    playerVelocity.y = 0;
+                    flyHeight = 2;
+                    maxFallHeight = 0;
+                    lakeEntryCooldownUntil = performance.now() + 1500;
+                    document.getElementById('current-location').textContent = 'Hidden Lake Shore';
+                    setLakePopup('hidden');
+                    console.log('☀️ Returned to the shore above the lake!');
+                }
+
+                function updateLakeTransition(frameScale = 1) {
+                    if (isFallingThroughLake) {
+                        lakeFallSpeed = Math.min(lakeFallSpeed + 0.018 * frameScale, 0.75);
+                        camera.position.y -= lakeFallSpeed * frameScale;
+                        returnMarker.rotation.z += 0.025;
+
+                        if (camera.position.y <= hiddenPlotStandingY) {
+                            camera.position.y = hiddenPlotStandingY;
+                            isFallingThroughLake = false;
+                            isBelowLake = true;
+                            lakeFallSpeed = 0;
+                            document.getElementById('current-location').textContent = 'Lower Plant Market';
+                            setLakePopup('below');
+                            console.log('🌿 Landed in the hidden lake garden!');
+                        }
+                        return true;
+                    }
+
+                    if (!isBelowLake) {
+                        const dx = camera.position.x - dropLakeCenter.x;
+                        const dz = camera.position.z - dropLakeCenter.z;
+                        const distanceToDropLake = Math.sqrt(dx * dx + dz * dz);
+                        const closeToDropLake = distanceToDropLake <= dropLakeRadius + 4;
+                        // Hit the actual blue water, never the smaller pond under the table.
+                        lakeEntryOrigin.set(camera.position.x, blueLakeSurfaceY + 1, camera.position.z);
+                        lakeEntryRay.set(lakeEntryOrigin, lakeEntryDirection);
+                        const overDropLake = lakeEntryRay.intersectObject(blueLake, false).length > 0;
+
+                        setLakePopup(closeToDropLake && camera.position.y <= 4 ? 'approach' : 'hidden');
+
+                        // Enter even if Caps Lock previously left fly mode enabled.
+                        if (performance.now() >= lakeEntryCooldownUntil &&
+                            overDropLake && camera.position.y <= blueLakeSurfaceY + 3) {
+                            beginLakeFall();
+                            return true;
+                        }
+                    }
+
+                    if (isBelowLake) {
+                        returnMarker.rotation.z += 0.015;
+                    }
+                    return false;
+                }
                 
                 // FLY MODE CONTROLS
                 let flyMode = false;
                 let flyHeight = 0;
+                let maxFallHeight = null, jumpLaunchY = null;
                 const maxFlyHeight = 50; // Maximum altitude
                 const fallDamageHeight = 10; // Height that causes fall damage
                 let isDead = false;
@@ -797,14 +978,140 @@
                 controls.addEventListener('unlock', () => {
                     console.log('❌ Mouse unlocked');
                     isLocked = false;
-                    canvas.style.cursor = 'crosshair';
+                    neighborhood?.driving.keys.clear();
+                    neighborhood?.meadow.whiteglass.water.keys.clear();
+                    canvas.style.cursor = neighborhood?.admin.editing ? 'grab' : 'crosshair';
                 });
                 
                 // Click to lock
                 canvas.addEventListener('click', () => {
+                    if(explorationMenus.blocking||window.activeNurseryGame?.paused)return;
                     console.log('🖱️ Requesting pointer lock...');
                     controls.lock();
                 });
+
+                let neighborhood=null,dropPressedAt=null;
+                const requestMouseLock=controls.lock.bind(controls);
+                controls.lock=()=>{
+                    if(!neighborhood?.admin.editing)return requestMouseLock();
+                };
+                function stopMovement() {
+                    ocean.keys.clear();neighborhood?.driving.keys.clear();neighborhood?.meadow.whiteglass.water.keys.clear();
+                    moveForward=moveBackward=moveLeft=moveRight=false;
+                    dropPressedAt=null;
+                    isJumping=isCrouching=isSprinting=false;capsLockHeld=spaceHeld=false;
+                    playerVelocity.x=playerVelocity.y=playerVelocity.z=0;maxFallHeight=jumpLaunchY=null;
+                }
+                await loading.checkpoint();
+                const surfaceCity=new SurfaceCity(scene,surfaceGarden),terraceWater=surfaceCity.meadow.whiteglass.water;
+                const city=new CityLife({market:lowerMarket,ocean,atmosphere,surface:surfaceCity,display:gameDisplay});
+                const {supermarket,cafe}=surfaceCity.buildings;
+                const destinations=[
+                    {id:'park',name:'Lantern Pier',description:'Amusement park · tickets, roller coaster, wheel and more',point:surfaceCity.adventure.arrival,below:false},
+                    {id:'home',name:'Home',description:'Your front porch on Market Street, across from the mechanic',point:surfaceCity.buildings.home.arrival,below:false},
+                    {id:'mechanic',name:'Market Street Auto',description:'City mechanic · park your car in the marked service bay',point:surfaceCity.buildings.garage.arrival,below:false},
+                    {id:'city',name:'Market Street',description:'Surface city · just outside the greenhouse district gate',point:new THREE.Vector3(55,2,0),below:false},
+                    {id:'supermarket',name:supermarket.name,description:'Groceries and drinks',point:supermarket.arrival,parking:supermarket.parking,below:false},
+                    {id:'cafe',name:cafe.name,description:'Coffee, tea and pastries',point:cafe.arrival,parking:cafe.parking,below:false},
+                    {id:'airport',name:'Lantern City Airport',description:'Departures to Meadow Airport',point:surfaceCity.airport.arrival,below:false},
+                    {id:'meadow-airport',name:'Meadow Airport',description:'Local travel within Meadow City',point:surfaceCity.airport.hubs[1].arrival,below:false},
+                    {id:'shore',name:'Sunlit lake shore',description:'Top layer · beside the blue lake',point:new THREE.Vector3(-25,2,-11),below:false},
+                    {id:'greenhouse',name:'Greenhouse gardens',description:'Top layer · main greenhouse entrance',point:new THREE.Vector3(0,2,-14),below:false},
+                    {id:'plaza',name:'Below-lake plaza',description:'Lower market · beneath the lake window',point:new THREE.Vector3(-25,-16,0),below:true},
+                    {id:'shop',name:'Root & Trap',description:'Lower market · plant shop entrance',point:lowerMarket.root.position.clone().add(new THREE.Vector3(-22,2,-9)),below:true},
+                    {id:'nursery',name:'Your nursery',description:'Lower market · growing benches and seed trays',point:lowerMarket.root.position.clone().add(new THREE.Vector3(30,2,-9)),below:true},
+                    {id:'overflow',name:'Backup greenhouse',description:'Rear stair from the main greenhouse · 126 overflow spots',point:lowerMarket.backup.arrival,below:true},
+                    {id:'jungle',name:'Rainforest trail',description:'Lower market · clear jungle trail entrance',point:lowerMarket.root.position.clone().add(new THREE.Vector3(lowerJungle.trailX(lowerJungle.southEdge+3),2,lowerJungle.southEdge+3)),below:true},
+                    {id:'tunnel',name:'Rock tunnel approach',description:'Outer rim · a short walk into the ocean',point:ocean.tunnelEntrance.clone().addScaledVector(ocean.tunnelDirection,-7).add(new THREE.Vector3(0,2,0)),below:true},
+                    {id:'ocean',name:'Blue ocean',description:'Coral basin · white roof portal / Space to return',below:true}
+                ];
+                function teleportTo(id) {
+                    const destination=destinations.find(place=>place.id===id);
+                    if(!destination)return 'Choose a destination.';
+                    const region=surfaceCity.airport.region(camera.position);
+                    if(region==='cabin')return 'Use the aircraft exit after landing.';
+                    if(region==='meadow'&&id!=='meadow-airport')return 'Fly from Meadow Airport to return to Lantern City.';
+                    if(id==='meadow-airport'&&region!=='meadow')return 'Board a flight at Lantern City Airport to reach Meadow City.';
+                    const driving=neighborhood.driving;
+                    if(neighborhood.meadow.whiteglass.movingWithPlayer)return 'Wait until you reach the landing.';
+                    if(driving.diving)return 'Wait for the car to reach the lake floor.';
+                    if(lowerMarket.hasUnpaidPlant())return 'Pay for your plant at the checkout, or return it with G, before travelling.';
+                    if(plantSeeds.isComplimentaryHeld())return 'Complimentary seeds cannot leave the nursery. Sow on their matching table, or return the tray at the seed drawer.';
+                    if(jungleTiger.blocksPlayer||neighborhood.encounters.push)return 'Wait until you have recovered.';
+                    if(driving.ramp)return 'Wait until the car reaches the landing.';
+                    if(isDead)return 'Wait until you respawn.';
+                    if(driving.borrowed){
+                        driving.exit();
+                        if(driving.borrowed)return 'Move to an open spot to get out.';
+                    }
+                    neighborhood.admin.setDragMode(null);
+                    CityBeanbag.stand(neighborhood);
+                    terraceWater.leave();
+                    stopMovement();
+                    surfaceCity.adventure.leave();
+                    if(driving.driving){
+                        const now=performance.now();
+                        if(id==='ocean'){
+                            driving.switchLayer('ocean',new THREE.Vector3(ocean.center.x,ocean.topY-6.5,ocean.center.z+11),now);
+                            driving.faceTravelDirection(new THREE.Vector3(ocean.center.x,ocean.bottomY+6,ocean.center.z-4));
+                        } else {
+                            const sites=surfaceCity.buildings,point=destination.point.clone();
+                            if(id==='home')point.copy(sites.home.parking);
+                            else if(id==='mechanic')point.copy(sites.garage.service);
+                            else if(destination.parking)point.copy(destination.parking);
+                            else if(id==='airport'||id==='meadow-airport')point.x+=7;
+                            else if(id==='overflow')point.copy(lowerMarket.backup.arrival).setY(lowerMarket.root.position.y+.14);
+                            else if(destination.below)point.y=lowerMarket.root.position.y+.57;
+                            else point.y=.08;
+                            if(id==='home'||id==='mechanic'||id==='greenhouse'||id==='overflow')driving.car.root.rotation.y=Math.PI;
+                            else if(id==='park'||id==='airport'||id==='meadow-airport'||destination.parking)driving.car.root.rotation.y=Math.PI*.5;
+                            driving.switchLayer(destination.below?'lower':'surface',point,now);
+                        }
+                        document.getElementById('current-location').textContent=destination.name;
+                        return null;
+                    }
+                    if(ocean.active)ocean.exit();
+                    isBelowLake=destination.below;isFallingThroughLake=false;lakeFallSpeed=0;flyMode=false;maxFallHeight=0;
+                    lakeEntryCooldownUntil=performance.now()+1800;jungleTiger.contactGraceUntil=performance.now()+3000;
+                    if(id==='ocean')ocean.enter();
+                    else {
+                        camera.position.copy(destination.point);flyHeight=camera.position.y;
+                        if(id==='tunnel')camera.lookAt(ocean.tunnelEntrance.clone().setY(camera.position.y));
+                        else if(id==='park')camera.lookAt(new THREE.Vector3(0,2,-134));
+                        else if(id==='city')camera.lookAt(new THREE.Vector3(75,2,0));
+                        else if(id==='airport'||id==='meadow-airport')camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,10)));
+                        else if(id==='home'||id==='mechanic'){
+                            const site=id==='home'?surfaceCity.buildings.home:surfaceCity.buildings.garage;
+                            camera.lookAt(new THREE.Vector3(id==='home'?site.x:site.service.x,2,site.z));
+                        }
+                        else if(id==='shop'||id==='nursery'||id==='overflow'||id==='greenhouse'||destination.parking)camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,-10)));
+                        else camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,10)));
+                    }
+                    setLakePopup(isBelowLake?'below':'hidden');
+                    document.getElementById('current-location').textContent=destination.name;
+                    return null;
+                }
+                const explorationMenus=new ExplorationMenus({display:gameDisplay,controls,
+                    difficulty:window.nurseryDifficulty,destinations,teleport:teleportTo,stopMovement});
+                function playerLayer(){
+                    return isFallingThroughLake?null:ocean.active?'ocean':isBelowLake?'lower':'surface';
+                }
+                function setPlayerLayer(layer,now){
+                    if(layer==='ocean'&&!ocean.active)ocean.enter(now);
+                    if(layer!=='ocean'&&ocean.active)ocean.exit(now);
+                    isBelowLake=layer!=='surface';isFallingThroughLake=false;lakeFallSpeed=0;
+                    isJumping=isCrouching=flyMode=false;playerVelocity.y=0;
+                    maxFallHeight=0;lakeEntryCooldownUntil=now+1800;jungleTiger.contactGraceUntil=now+3300;
+                    setLakePopup(layer==='lower'?'vehicle':'hidden');
+                    document.getElementById('current-location').textContent=layer==='lower'?'Under the lake':
+                        layer==='ocean'?'Ocean':'Greenhouse gardens';
+                }
+                neighborhood=new CityNeighborhood({city,display:gameDisplay,controls,menus:explorationMenus,stopMovement,
+                    lake:dropLakeCenter,lakeRadius:dropLakeRadius,playerLayer,setPlayerLayer});
+                const plantStorage=new PlantStorage({market:lowerMarket,display:gameDisplay,controls,
+                    menus:explorationMenus,stopMovement,canUse:()=>!isFallingThroughLake&&!isDead&&!jungleTiger.blocksPlayer&&!neighborhood.driving.driving});
+                lowerMarket.departmentStore.connect({display:gameDisplay,controls,menus:explorationMenus,stopMovement,
+                    canUse:()=>!isFallingThroughLake&&!isDead&&!jungleTiger.blocksPlayer});
                 
                 // Enhanced object interaction with debugging
                 function findNearestObject(playerPos, scene) {
@@ -814,9 +1121,9 @@
                     console.log('🔍 Looking for objects near position:', 
                         playerPos.x.toFixed(1), playerPos.y.toFixed(1), playerPos.z.toFixed(1));
                     
-                    scene.children.forEach(child => {
+                    scene.traverse(child => {
                         if (child.userData?.interactable) {
-                            const distance = playerPos.distanceTo(child.position);
+                            const distance = playerPos.distanceTo(child.getWorldPosition(new THREE.Vector3()));
                             console.log(`📦 Found ${child.userData.type}: ${child.userData.name || 'unnamed'}`, 
                                 'at distance:', distance.toFixed(1),
                                 'position:', child.position.x.toFixed(1), child.position.y.toFixed(1), child.position.z.toFixed(1));
@@ -841,7 +1148,88 @@
                 document.addEventListener('keydown', (e) => {
                     console.log('🔥 KEY PRESSED:', e.code, 'Mouse locked:', isLocked);
                     
+                    if (window.activeNurseryGame?.paused || explorationMenus.blocking) return;
+                    if(neighborhood.encounters.push&&e.code!=='Escape')return;
+                    if(neighborhood.meadow.whiteglass.movingWithPlayer&&e.code!=='Escape')return;
+                    if(neighborhood.seated&&e.code!=='Escape'){
+                        if(e.code==='KeyE'&&!e.repeat){e.preventDefault();CityBeanbag.stand(neighborhood);}
+                        return;
+                    }
+                    if(neighborhood.airport.sleeping()&&e.code!=='Escape'){
+                        if(e.code==='KeyE'&&!e.repeat){
+                            const suite=neighborhood.airport.suite.sleeping?neighborhood.airport.suite:neighborhood.meadow.activeSuite();
+                            suite.use('bed');
+                        }
+                        return;
+                    }
+                    if(surfaceCity.adventure.riding){
+                        if(e.code==='KeyE'&&!e.repeat){e.preventDefault();surfaceCity.adventure.leave();}
+                        return;
+                    }
+                    if(surfaceCity.adventure.queue&&e.code==='KeyE'&&!e.repeat){surfaceCity.adventure.leave();return;}
+                    if(neighborhood.driving.driving){
+                        if(isLocked)neighborhood.driving.keyDown(e,controls);
+                        return;
+                    }
+                    if(e.code==='Space'&&ocean.returnKeyHeld){e.preventDefault();return;}
+                    if(ocean.active&&e.code==='Space'){ocean.keyDown(e);return;}
                     if (!isLocked) return;
+                    if(terraceWater.active){
+                        if(e.code==='KeyQ'&&!e.repeat)neighborhood.encounters.batKey();
+                        else if(e.code==='KeyF'&&!e.repeat)atmosphere.toggleFlashlight();
+                        else terraceWater.keyDown(e);
+                        return;
+                    }
+                    if(e.code==='KeyC'&&!ocean.active&&!isFallingThroughLake&&!isDead){
+                        e.preventDefault();
+                        if(e.repeat||jungleTiger.knockdown)return;
+                        const crouch=e.shiftKey||isCrouching||isBelowLake&&
+                            (jungleTiger.mode==='pounce'||lowerJungle.fogAmount(camera.position)>.1);
+                        if(crouch){
+                            camera.position.y+=isCrouching?.8:-.8;
+                            isCrouching=!isCrouching;
+                        }else if(!jungleTiger.blocksPlayer)neighborhood.driving.summon(playerLayer(),performance.now());
+                        return;
+                    }
+                    if(e.code==='KeyD'&&(dropPressedAt!==null||(!e.repeat&&neighborhood.drops.holding()))){
+                        e.preventDefault();
+                        if(dropPressedAt===null)dropPressedAt=performance.now();
+                        return;
+                    }
+                    if(ocean.active) {
+                        if(e.code==='Escape'){controls.unlock();ocean.keys.clear();}
+                        else if(e.code==='KeyE'&&!e.repeat){if(!neighborhood.food.consume()&&!city.interact('ocean')&&!lowerMarket.departmentStore.tryTreat()&&!plantSeeds.interact(true,false)&&!jungleBugs.feed())ocean.interact();}
+                        else if(e.code==='KeyG'&&!e.repeat){
+                            if(neighborhood.food.held||city.grab())return;
+                            if(propagation.heldTray)propagation.notify('Take this clone tray back to its nursery growing bench.');
+                            else if(lowerMarket.held?.paid)lowerMarket.placeHeldPlant();
+                            else if(!plantSeeds.blockGrab()&&!plantSeeds.grabGrowingPlant(true,false))lowerMarket.grabPlacedPlant();
+                        }
+                        else if(e.code==='KeyF'&&!e.repeat)atmosphere.toggleFlashlight();
+                        else if(e.code==='KeyQ'&&!e.repeat)neighborhood.encounters.batKey();
+                        else ocean.keyDown(e);
+                        return;
+                    }
+                    if (jungleTiger.blocksPlayer && e.code !== 'Escape') {
+                        e.preventDefault();
+                        return;
+                    }
+
+                    if (e.code === 'CapsLock') {
+                        capsLockHeld = true;
+                        lastCapsLockPressAt = performance.now();
+                    }
+                    if (e.code === 'Space') spaceHeld = true;
+
+                    // macOS may report Caps Lock as a quick toggle rather than a held key.
+                    const capsLockActive = capsLockHeld ||
+                        e.getModifierState('CapsLock') ||
+                        performance.now() - lastCapsLockPressAt < 2000;
+                    if (isBelowLake && ((e.code === 'Space' && capsLockActive) || (e.code === 'CapsLock' && spaceHeld))) {
+                        e.preventDefault();
+                        returnFromHiddenPlot();
+                        return;
+                    }
                     
                     switch(e.code) {
                         case 'KeyW': case 'ArrowUp': 
@@ -865,22 +1253,29 @@
                             if (flyMode) {
                                 // In fly mode, space always goes up - NO JUMPING PHYSICS
                                 console.log('🚀 Flying up with Space!');
+                                const beforeLift = camera.position.clone();
                                 camera.position.y += 0.3;
+                                surfaceGarden.resolveMovement(beforeLift, camera.position, isCrouching ? 1.2 : 2);
                                 flyHeight = camera.position.y;
                                 if (camera.position.y > maxFlyHeight) {
                                     camera.position.y = maxFlyHeight;
                                     flyHeight = maxFlyHeight;
                                 }
                                 // IMPORTANT: Don't set isJumping in fly mode
-                            } else if (!isJumping) {
-                                console.log('🦘 JUMPING!');
-                                isJumping = true;
-                                playerVelocity.y = 0.6; // Higher jump - was 0.4
+                            } else if (!isJumping&&!e.repeat&&camera.position.y-getGroundLevel()<.12) {
+                                const velocity=neighborhood.admin.jumpVelocity;
+                                if(velocity>0){
+                                    isJumping=true;
+                                    playerVelocity.y=velocity;
+                                    maxFallHeight=jumpLaunchY=camera.position.y;
+                                }
                             }
                             break;
                         case 'CapsLock':
                             e.preventDefault();
+                            if (isBelowLake || isFallingThroughLake) break;
                             flyMode = !flyMode;
+                            jumpLaunchY=null;
                             if (flyMode) {
                                 console.log('🚀🚀🚀 FLY MODE ON! 🚀🚀🚀');
                                 console.log('Height:', camera.position.y);
@@ -896,18 +1291,43 @@
                                 console.log('Starting fall from height:', camera.position.y);
                                 maxFallHeight = camera.position.y;
                                 
-                                // RESTORE NORMAL PHYSICS - start falling if high up
-                                if (camera.position.y > 3) {
-                                    isJumping = true;
-                                    playerVelocity.y = -0.3; // Fast fall from height
-                                } else {
-                                    // On ground - restore normal state
-                                    isJumping = false;
-                                    playerVelocity.y = 0;
-                                }
+                                isJumping=camera.position.y-getGroundLevel()>.12;
+                                playerVelocity.y=0;
                             }
                             break;
+                        case 'KeyE':
+                            e.preventDefault();
+                            if (!e.repeat && !isFallingThroughLake) {
+                                if(neighborhood.food.consume()||city.interact(isBelowLake?'lower':'surface'))break;
+                                if(lowerMarket.departmentStore.tryTreat())break;
+                                if (plantSeeds.interact(isBelowLake, isFallingThroughLake)) break;
+                                if (jungleBugs.feed()) break;
+                                if (isBelowLake) lowerMarket.interact();
+                                else surfaceGarden.interactDoor(camera.position);
+                            }
+                            break;
+                        case 'KeyF':
+                            e.preventDefault();
+                            if (!e.repeat) atmosphere.toggleFlashlight();
+                            break;
                         case 'KeyG':
+                            e.preventDefault();
+                            if(e.repeat||neighborhood.food.held||!lowerMarket.held?.paid&&neighborhood.garage.tryOpen()||city.grab())break;
+                            // Aiming at a nursery slot must place the held pot, not
+                            // accidentally interact with nearby cloning equipment.
+                            if (lowerMarket.held?.paid && isBelowLake && !isFallingThroughLake &&
+                                lowerMarket.plantingTarget(lowerMarket.held.item.species,1,false,true)) {
+                                lowerMarket.placeHeldPlant();break;
+                            }
+                            if (propagation.grab(isBelowLake,isFallingThroughLake)) break;
+                            if (plantSeeds.blockGrab()) break;
+                            if (plantSeeds.grabGrowingPlant(isBelowLake,isFallingThroughLake)) break;
+                            if (jungleBugs.grab(isBelowLake, isFallingThroughLake)) break;
+                            if (!isBelowLake && !lowerMarket.held && lowerMarket.grabPlacedPlant()) break;
+                            if (isBelowLake || lowerMarket.held) {
+                                if (!e.repeat) lowerMarket.grab();
+                                break;
+                            }
                             console.log('🤏 GRAB/INTERACT ACTION!');
                             const nearestObject = findNearestObject(camera.position, scene);
                             if (nearestObject) {
@@ -934,80 +1354,7 @@
                             }
                             break;
                         case 'KeyQ':
-                            console.log('🗡️ SWIPE ACTION!');
-                            
-                            // Create 3D stick hand extending from camera
-                            const stickGeometry = new THREE.CylinderGeometry(0.05, 0.03, 3, 8);
-                            const stickMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
-                            const stickHand = new THREE.Mesh(stickGeometry, stickMaterial);
-                            
-                            // Position stick in front of camera
-                            const swipeDirection = new THREE.Vector3(0, 0, -1);
-                            swipeDirection.applyQuaternion(camera.quaternion);
-                            
-                            stickHand.position.copy(camera.position);
-                            stickHand.position.add(swipeDirection.clone().multiplyScalar(2));
-                            stickHand.position.y -= 0.3; // Lower than camera
-                            
-                            // Orient stick towards target
-                            stickHand.lookAt(
-                                camera.position.x + swipeDirection.x * 4,
-                                camera.position.y,
-                                camera.position.z + swipeDirection.z * 4
-                            );
-                            stickHand.rotateZ(Math.PI / 2); // Horizontal orientation
-                            
-                            scene.add(stickHand);
-                            console.log('🦾 3D Stick hand extended!');
-                            
-                            // Find and affect nearby objects
-                            const nearbyObjects = [];
-                            scene.children.forEach(child => {
-                                if (child.userData?.canKnockOver) {
-                                    const distance = camera.position.distanceTo(child.position);
-                                    if (distance < 4) { // Increased range
-                                        nearbyObjects.push(child);
-                                    }
-                                }
-                            });
-                            
-                            if (nearbyObjects.length > 0) {
-                                console.log('💥 Swiped', nearbyObjects.length, 'objects!');
-                                nearbyObjects.forEach(obj => {
-                                    obj.material.color.setHex(0xff0000);
-                                    
-                                    // Realistic knock over effect
-                                    const knockDirection = new THREE.Vector3();
-                                    knockDirection.subVectors(obj.position, camera.position).normalize();
-                                    
-                                    obj.rotation.z = (Math.random() - 0.5) * Math.PI / 3;
-                                    obj.position.x += knockDirection.x * 0.5;
-                                    obj.position.z += knockDirection.z * 0.5;
-                                    obj.position.y -= 0.1;
-                                    
-                                    setTimeout(() => {
-                                        obj.material.color.setHex(obj.userData.originalColor);
-                                    }, 800);
-                                });
-                            } else {
-                                console.log('🌬️ Swipe missed!');
-                            }
-                            
-                            // Animate stick swipe and removal
-                            setTimeout(() => {
-                                scene.remove(stickHand);
-                                console.log('🦾 Stick hand retracted');
-                            }, 800);
-                            break;
-                        case 'KeyC':
-                            isCrouching = !isCrouching;
-                            if (isCrouching) {
-                                console.log('🦆 Crouching');
-                                camera.position.y = 1.2;
-                            } else {
-                                console.log('🧍 Standing');
-                                camera.position.y = 2;
-                            }
+                            if(!e.repeat)neighborhood.encounters.batKey();
                             break;
                         case 'ShiftLeft': case 'ShiftRight':
                             if (!isSprinting) {
@@ -1022,6 +1369,17 @@
                 });
                 
                 document.addEventListener('keyup', (e) => {
+                    if(e.code==='KeyD'&&dropPressedAt!==null){
+                        const tap=performance.now()-dropPressedAt<215;
+                        dropPressedAt=null;
+                        if(tap&&isLocked&&!explorationMenus.blocking&&!isFallingThroughLake&&!isDead&&
+                            !jungleTiger.blocksPlayer&&!neighborhood.driving.driving)neighborhood.drops.drop();
+                    }
+                    ocean.keys.delete(e.code);terraceWater.keys.delete(e.code);neighborhood.driving.keys.delete(e.code);
+                    if(e.code==='Space')ocean.returnKeyHeld=false;
+                    if (e.code === 'CapsLock') capsLockHeld = false;
+                    if (e.code === 'Space') spaceHeld = false;
+
                     switch(e.code) {
                         case 'KeyW': case 'ArrowUp': moveForward = false; break;
                         case 'KeyS': case 'ArrowDown': moveBackward = false; break;
@@ -1036,7 +1394,22 @@
                 
                 // WORKING BOUNDARY COLLISION
                 function checkBoundaries(position) {
-                    const boundary = 48; // Keep within island
+                    if (isBelowLake) {
+                        const dx = position.x - dropLakeCenter.x;
+                        const dz = position.z - dropLakeCenter.z;
+                        const distance = Math.sqrt(dx * dx + dz * dz);
+                        const playableRadius = hiddenPlotRadius - 2;
+                        if (distance > playableRadius) {
+                            const scale = playableRadius / distance;
+                            position.x = dropLakeCenter.x + dx * scale;
+                            position.z = dropLakeCenter.z + dz * scale;
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    if(surfaceCity.airport.constrain(position))return false;
+                    const boundary = surfaceCity.boundary-1.1;
                     let hitBoundary = false;
                     
                     if (position.x > boundary) { position.x = boundary; hitBoundary = true; }
@@ -1051,68 +1424,56 @@
                     return hitBoundary;
                 }
                 
-                // FALL DAMAGE AND DEATH SYSTEM
-                let maxFallHeight = 0;
-                
-                function handleFallDamage() {
-                    const currentHeight = camera.position.y;
-                    const groundLevel = 2;
-                    
-                    // Track maximum height during fall
-                    if (!flyMode && isJumping && playerVelocity.y < 0) {
-                        maxFallHeight = Math.max(maxFallHeight, currentHeight);
-                    }
-                    
-                    // Check if just landed from dangerous height
-                    if (!flyMode && isJumping && currentHeight <= groundLevel && playerVelocity.y < 0) {
-                        const fallDistance = maxFallHeight - groundLevel;
-                        console.log(`Fall distance: ${fallDistance.toFixed(1)} units`);
-                        
-                        if (fallDistance > fallDamageHeight) {
-                            // Death from fall damage - only when actually hitting ground
-                            isDead = true;
-                            maxFallHeight = 0; // Reset
-                            console.log('💀 FATAL FALL ON IMPACT!');
-                            
-                            // Black screen with red "oops" text
-                            document.body.style.background = 'black';
-                            const oopsDiv = document.createElement('div');
-                            oopsDiv.style.position = 'fixed';
-                            oopsDiv.style.top = '50%';
-                            oopsDiv.style.left = '50%';
-                            oopsDiv.style.transform = 'translate(-50%, -50%)';
-                            oopsDiv.style.color = 'red';
-                            oopsDiv.style.fontSize = '3em';
-                            oopsDiv.style.fontWeight = 'bold';
-                            oopsDiv.style.zIndex = '10000';
-                            oopsDiv.style.textAlign = 'center';
-                            oopsDiv.innerHTML = '*oops.<br>try not to go so high next time!*';
-                            document.body.appendChild(oopsDiv);
-                            
-                            // Respawn after 3 seconds
-                            setTimeout(() => {
-                                document.body.removeChild(oopsDiv);
-                                document.body.style.background = '';
-                                camera.position.set(0, 2, 5); // Respawn at start
-                                flyHeight = 2;
-                                maxFallHeight = 0;
-                                isDead = false;
-                                flyMode = false;
-                                isJumping = false;
-                                playerVelocity.y = 0;
-                                console.log('♻️ Respawned!');
-                            }, 3000);
-                        } else {
-                            maxFallHeight = 0; // Reset for next fall
+                function applyGravity(previous,frames) {
+                    const floor=getGroundLevel();
+                    const stride=Math.hypot(camera.position.x-previous.x,camera.position.z-previous.z);
+                    if(!isJumping){
+                        // Small changes in floor height keep footsteps attached to stairs and ramps.
+                        if(camera.position.y-floor<=.43+stride*.42){
+                            camera.position.y=floor;
+                            return null;
                         }
+                        isJumping=true;
+                        playerVelocity.y=0;
+                        maxFallHeight=previous.y;
+                        jumpLaunchY=null;
                     }
-                    
-                    // Reset fall height when on ground and not falling
-                    if (currentHeight <= groundLevel && !isJumping) {
-                        maxFallHeight = 0;
-                    }
+                    const gravity=.035;
+                    const travel=playerVelocity.y*frames-gravity*frames*frames/2;
+                    playerVelocity.y=Math.max(-1.55,playerVelocity.y-gravity*frames);
+                    const fromY=camera.position.y;
+                    maxFallHeight=Math.max(maxFallHeight??fromY,fromY+Math.max(0,travel));
+                    const descending=travel<=0;
+                    camera.position.y=descending&&floor<=fromY+.08?Math.max(floor,fromY+travel):fromY+travel;
+                    return descending;
                 }
-                
+
+                function land() {
+                    const distance=(jumpLaunchY??maxFallHeight??camera.position.y)-camera.position.y;
+                    isJumping=false;
+                    playerVelocity.y=0;
+                    maxFallHeight=jumpLaunchY=null;
+                    if(distance<=fallDamageHeight)return;
+                    const respawn=isBelowLake?destinations.find(place=>place.id==='plaza').point.clone():
+                        surfaceCity.airport.region(camera.position)==='meadow'?
+                            surfaceCity.airport.hubs[1].arrival.clone().add(new THREE.Vector3(0,0,-4)):new THREE.Vector3(0,2,5);
+                    isDead=true;
+                    stopMovement();
+                    document.body.style.background='black';
+                    const message=document.createElement('div');
+                    Object.assign(message.style,{position:'fixed',top:'50%',left:'50%',transform:'translate(-50%, -50%)',
+                        color:'red',fontSize:'3em',fontWeight:'bold',zIndex:'10000',textAlign:'center'});
+                    message.innerHTML='*oops.<br>try not to go so high next time!*';
+                    document.body.appendChild(message);
+                    setTimeout(()=>{
+                        message.remove();
+                        document.body.style.background='';
+                        camera.position.copy(respawn);
+                        flyHeight=respawn.y;
+                        isDead=flyMode=false;
+                    },3000);
+                }
+
                 // FLY MODE MECHANICS
                 function handleFlyMode() {
                     if (flyMode && !isDead) {
@@ -1145,16 +1506,72 @@
                     }
                 }
                 
+                // Time-based walking keeps the fast beetle slightly slower at every frame rate.
+                const lowerRoots=new Set([hiddenPlot,lowerMarket.root,lowerJungle.root,jungleTiger.root,neighborhood.driving.lowerRoot,lowerMarket.backup.stairs,
+                    lowerCollectibles.root,ocean.root,atmosphere.lakeUnderside,neighborhood.admin.marker,neighborhood.encounters.impacts.effects,
+                    ...groundCover.chunks.filter(chunk=>chunk.lower).map(chunk=>chunk.mesh)]);
+                const surfaceObjects=scene.children.filter(object=>!object.isLight&&!object.isCamera&&!lowerRoots.has(object)&&object.position.y>=-1);
+                const surfaceWorld=new THREE.Group();surfaceWorld.name='Isolated surface world';scene.add(surfaceWorld);
+                for(const object of surfaceObjects) {
+                    if(object===atmosphere.sun||object===atmosphere.sunGlow)continue;
+                    surfaceWorld.add(object);
+                }
+                let previousFrameAt = performance.now();
+                let nextLifecycleAt=0;
+                let multiplayer=null;
                 // ENHANCED ANIMATION LOOP
                 function animate() {
                     requestAnimationFrame(animate);
+                    if (window.activeNurseryGame?.paused) { previousFrameAt = performance.now(); return; }
+                    const frameAt = performance.now();
+                    if(!isLocked||explorationMenus.blocking)dropPressedAt=null;
+                    if(dropPressedAt!==null&&frameAt-dropPressedAt>=215){
+                        if(ocean.active)ocean.keys.add('KeyD');else moveRight=true;
+                    }
+                    const frameSeconds=Math.max((frameAt-previousFrameAt)/1000,0);
+                    const movementFrameScale=Math.min(frameSeconds,.1)*60;
+                    previousFrameAt = frameAt;
+                    surfaceWorld.visible=!(isBelowLake||(isFallingThroughLake&&camera.position.y<0)||ocean.active);
+                    // Potted plants can be bought downstairs and placed upstairs or vice versa.
+                    for(const object of [...surfaceWorld.children,...scene.children]) {
+                        if(!object.userData.pottedPlant&&!object.userData.growthSpecies)continue;
+                        const upper=object.getWorldPosition(new THREE.Vector3()).y>-8;
+                        if(upper&&object.parent===scene)surfaceWorld.add(object);
+                        else if(!upper&&object.parent===surfaceWorld)scene.add(object);
+                    }
+                    if(frameAt>=nextLifecycleAt){
+                        lifecycle.update(frameAt);nextLifecycleAt=frameAt+90;
+                    }
+                    surfaceGarden.update(camera.position, isCrouching ? 1.2 : 2, !neighborhood.driving.driving);
+                    nepenthesVines.update(frameAt);
+                    groundCover.update(isBelowLake, camera.position, frameAt);
+                    const frameStartPosition = camera.position.clone();
+                    const tigerWasBlocking = jungleTiger.blocksPlayer;
+                    jungleTiger.update(isBelowLake && !ocean.active && !isFallingThroughLake && !isDead && !neighborhood.driving.driving, isLocked, frameAt, isCrouching);
+                    if (jungleTiger.blocksPlayer || tigerWasBlocking) {
+                        moveForward = moveBackward = moveLeft = moveRight = false;
+                        isJumping = isSprinting = false;
+                        if(jungleTiger.knockdown)isCrouching=false;
+                        capsLockHeld = spaceHeld = false;
+                        lastCapsLockPressAt = -Infinity;
+                        playerVelocity.x = playerVelocity.y = playerVelocity.z = 0;
+                        frameStartPosition.copy(camera.position);
+                    }
                     
-                    if (!isDead) {
-                        // Check diving mechanics (simple camera-only movement)
-                        checkWaterDiving();
-                        
+                    if(!neighborhood.driving.driving&&ocean.canEnter(camera.position,isBelowLake,isFallingThroughLake,frameAt)&&ocean.enter(frameAt)) {
+                        if(moveForward)ocean.keys.add('KeyW');if(moveBackward)ocean.keys.add('KeyS');
+                        if(moveLeft)ocean.keys.add('KeyA');if(moveRight)ocean.keys.add('KeyD');
+                        moveForward=moveBackward=moveLeft=moveRight=false;isJumping=isCrouching=isSprinting=false;flyMode=false;
+                        capsLockHeld=spaceHeld=false;playerVelocity.x=playerVelocity.y=playerVelocity.z=0;
+                    }
+                    if(ocean.active)ocean.move(movementFrameScale/60,isLocked&&!neighborhood.driving.driving);
+                    const swimmingOnTerrace=Boolean(terraceWater.active);
+                    if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,isLocked&&!explorationMenus.blocking);
+                    if (!ocean.active && !swimmingOnTerrace && !isDead && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
+                        const lakeTransitionActive=updateLakeTransition(Math.min(frameSeconds,.45)*60);
+
                         // Handle fly mode mechanics
-                        handleFlyMode();
+                        if (!lakeTransitionActive) handleFlyMode();
                         
                         // DEBUG: Show current status every 2 seconds
                         if (Date.now() % 2000 < 16) { // Roughly every 2 seconds
@@ -1163,90 +1580,182 @@
                             console.log(`POSITION: (${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}) - Pond dist: ${distToPond.toFixed(1)}`);
                         }
                         
-                        if (isLocked) {
-                            // Store previous position
-                            const prevPosition = camera.position.clone();
-                            
-                            if (flyMode) {
-                                // FLY MODE MOVEMENT - COMPLETELY OVERRIDE PHYSICS
-                                let speed = 0.2; // Slightly faster flying
-                                if (isSprinting) speed = 0.3;
-                                
-                                // Apply movement
-                                if (moveForward) controls.moveForward(speed);
-                                if (moveBackward) controls.moveForward(-speed);
-                                if (moveLeft) controls.moveRight(-speed);
-                                if (moveRight) controls.moveRight(speed);
-                                
-                                // COMPLETELY DISABLE ALL PHYSICS IN FLY MODE - EVERY FRAME
-                                isJumping = false;
-                                playerVelocity.y = 0;
-                                playerVelocity.x = 0;
-                                playerVelocity.z = 0;
-                                
-                                // Update fly height tracking
-                                flyHeight = camera.position.y;
-                                
-                                // SKIP ALL NORMAL PHYSICS BELOW
-                                
-                            } else {
-                                // NORMAL GROUND MOVEMENT
-                                let speed = 0.15; // Base speed
-                                if (isCrouching) speed = 0.08;
-                                else if (isSprinting) speed = 0.25;
-                                
-                                // Apply movement
-                                if (moveForward) controls.moveForward(speed);
-                                if (moveBackward) controls.moveForward(-speed);
-                                if (moveLeft) controls.moveRight(-speed);
-                                if (moveRight) controls.moveRight(speed);
-                                
-                                // Handle jumping with proper physics
-                                if (isJumping) {
-                                    camera.position.y += playerVelocity.y;
-                                    
-                                    // Different gravity for normal jumps vs fast falling from fly mode
-                                    if (playerVelocity.y < -0.1) {
-                                        // Fast falling (from fly mode exit)
-                                        playerVelocity.y -= 0.12; // Very fast gravity for falling
-                                    } else {
-                                        // Normal jumping
-                                        playerVelocity.y -= 0.035; // Moderate gravity for normal jumps
-                                    }
-                                    
-                                    // Land when hitting ground or going below
-                                    const groundLevel = isCrouching ? 1.2 : 2;
-                                    if (camera.position.y <= groundLevel) {
-                                        camera.position.y = groundLevel;
-                                        playerVelocity.y = 0;
-                                        isJumping = false;
-                                        console.log('🔽 Landed!');
+                        if (isLocked||isJumping&&!flyMode&&!explorationMenus.blocking) {
+                            const prevPosition=frameStartPosition;
+                            let descending=null;
+                            if(lakeTransitionActive){
+                                // The lake owns vertical movement until the player lands below.
+                                playerVelocity.y=0;
+                            }else{
+                                const speed=isLocked?(flyMode?(isSprinting?.30:.20):(isCrouching?.08:isSprinting?.25:.15))*movementFrameScale:0;
+                                if(moveForward)controls.moveForward(speed);
+                                if(moveBackward)controls.moveForward(-speed);
+                                if(moveLeft)controls.moveRight(-speed);
+                                if(moveRight)controls.moveRight(speed);
+                                if(flyMode){
+                                    isJumping=false;
+                                    playerVelocity.y=0;
+                                    flyHeight=camera.position.y;
+                                }else{
+                                    descending=applyGravity(prevPosition,movementFrameScale);
+                                    if(descending===null){
+                                        const step=lowerMarket.backup.stairFloor(camera.position,isCrouching?1.2:2);
+                                        if(step!==null){
+                                            isBelowLake=step<-5.5;
+                                            setLakePopup(isBelowLake?'below':'hidden');
+                                        }
                                     }
                                 }
-                                
-                                // Check for fall damage
-                                handleFallDamage();
                             }
-                            
-                            // Boundary collision
+
+                            const eyeHeight=isCrouching?1.2:2;
+                            let collision=null;
+                            if(!isBelowLake&&!isFallingThroughLake){
+                                collision=surfaceGarden.resolveMovement(prevPosition,camera.position,eyeHeight);
+                            }else if(isBelowLake){
+                                const attemptedPosition=camera.position.clone();
+                                collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight);
+                                jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,isLocked&&!isDead);
+                            }
+                            if(!flyMode&&!isBelowLake&&!isFallingThroughLake&&terraceWater.enterAt(prevPosition,camera.position)){
+                                if(moveForward)terraceWater.keys.add('KeyW');
+                                if(moveBackward)terraceWater.keys.add('KeyS');
+                                if(moveLeft)terraceWater.keys.add('KeyA');
+                                if(moveRight)terraceWater.keys.add('KeyD');
+                                moveForward=moveBackward=moveLeft=moveRight=false;
+                                dropPressedAt=null;
+                                isJumping=isCrouching=isSprinting=false;
+                                playerVelocity.y=0;
+                                maxFallHeight=jumpLaunchY=null;
+                            }else if(descending===true){
+                                const floor=getGroundLevel();
+                                if(collision?.y||Math.abs(camera.position.y-floor)<.055)land();
+                            }else if(descending===false&&collision?.y)playerVelocity.y=0;
+                            if(!isBelowLake)surfaceCity.adventure.limitEntry(prevPosition,camera.position);
                             checkBoundaries(camera.position);
                         }
                     }
                     
+                    lowerMarket.update(isBelowLake && !ocean.active, isFallingThroughLake);
+                    lowerJungle.update(!ocean.active && (isBelowLake || isFallingThroughLake), camera.position);
+                    jungleBugs.update(isBelowLake && !ocean.active, isFallingThroughLake);
+                    plantSeeds.update(isBelowLake, isFallingThroughLake);
+                    lowerCollectibles.update(isBelowLake && !ocean.active,isFallingThroughLake);
+                    atmosphere.update(isBelowLake || (isFallingThroughLake && camera.position.y < 0),
+                        isFallingThroughLake, ocean.active, multiplayer?.roomSeconds(frameAt));
+                    propagation.update(isBelowLake&&!ocean.active,frameAt);
+                    city.update(isFallingThroughLake||isDead?null:ocean.active?'ocean':isBelowLake?'lower':'surface',movementFrameScale/60,frameAt,isLocked&&!explorationMenus.blocking);
+                    if(isBelowLake&&!ocean.active&&!isFallingThroughLake)
+                        setLakePopup(neighborhood.driving.driving?'vehicle':'below');
+                    caveCeiling.visible=isBelowLake||isFallingThroughLake;
+                    surfaceWorld.visible=!(isBelowLake||(isFallingThroughLake&&camera.position.y<0)||ocean.active);
+                    updateBreathingBubbles();
+                    ocean.flashlightEnabled=atmosphere.flashlightEnabled;ocean.updateEnvironment();
+                    terraceWater.environment(scene);
+                    multiplayer?.update(isDead?null:playerLayer(), movementFrameScale/60, frameAt);
                     renderer.render(scene, camera);
                 }
                 
+                const activeGame={
+                    paused:false,market:lowerMarket,atmosphere,lifecycle,ocean,nepenthesVines,scene,camera,
+                    garden:surfaceGarden,jungle:lowerJungle,bugs:jungleBugs,seeds:plantSeeds,menus:explorationMenus,propagation,storage:plantStorage,tiger:jungleTiger,
+                    difficulty:window.nurseryDifficulty,teleport:teleportTo,surfaceWorld,city,
+                    pause(save=true) {
+                        if(this.paused)return;
+                        if(save)this.persistence?.save();
+                        multiplayer?.setAway();
+                        this.paused=true;this.pausedAt=performance.now();explorationMenus.hide();controls.unlock();
+                        ocean.keys.clear();terraceWater.keys.clear();
+                        moveForward=moveBackward=moveLeft=moveRight=false;spaceHeld=capsLockHeld=false;
+                        if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+                    },
+                    resume() {
+                        if(this.paused) {
+                            const now=performance.now(),elapsed=now-this.pausedAt;
+                            atmosphere.startedAt+=elapsed;lifecycle.lastUpdate=now;
+                            for(const plant of surfaceGarden.livingPlants) {
+                                const state=plant.growthState;state.startedAt+=elapsed;state.lastGrowthAt=now;
+                                state.boostStartedAt+=elapsed;state.boostUntil+=elapsed;
+                                for(const trap of state.initialPitchers||[])trap.bornAt+=elapsed;
+                                for(const bud of state.buds)if(bud.pitcherBirthAt)bud.pitcherBirthAt+=elapsed;
+                                if(plant.flower)for(const key of ['startedAt','bloomAt','blackAt'])plant.flower[key]+=elapsed;
+                            }
+                            for(const seed of plantSeeds.sownSeeds)seed.sproutAt+=elapsed;
+                            propagation.shiftTime(elapsed);
+                            plantStorage.shiftTime(elapsed);city.shiftTime(elapsed);
+                            lowerMarket.departmentStore.lastPestUpdate=now;
+                        }
+                        this.paused=false;
+                        document.querySelectorAll('.screen').forEach(s=>{s.style.display='none';s.classList.add('hidden');});
+                        const screen=document.getElementById('game-screen');screen.style.display='block';screen.classList.remove('hidden');screen.classList.add('active');
+                        document.body.classList.add('game-active');
+                    }
+                };
+                restoreWorldRandom();
+                await loading.checkpoint();
+                const persistence=new NurserySave(activeGame,{
+                    capture:()=>({position:(surfaceCity.adventure.riding?.exit||(neighborhood.driving.borrowed&&neighborhood.driving.exitPoint())||jungleTiger.knockdown?.standing||neighborhood.encounters.push?.target||neighborhood.seated?.position||neighborhood.meadow.whiteglass.transit?.from||neighborhood.meadow.whiteglass.savedLanding(camera.position)||terraceWater.climb?.to||camera.position).toArray(),quaternion:(jungleTiger.knockdown?.fromQuaternion||neighborhood.encounters.push?.rotation||camera.quaternion).toArray(),below:isBelowLake,
+                        falling:isFallingThroughLake,fallSpeed:lakeFallSpeed,flight:flyMode,ocean:ocean.active,
+                        pool:terraceWater.climb?null:terraceWater.active?.id,
+                        vertical:isJumping?{speed:playerVelocity.y,peak:maxFallHeight,launch:jumpLaunchY}:null}),
+                    restore:data=>{
+                        stopMovement();isDead=false;isBelowLake=data.below;isFallingThroughLake=data.falling;
+                        lakeFallSpeed=data.fallSpeed||0;flyMode=Boolean(data.flight);
+                        if(data.ocean)ocean.enter();
+                        camera.position.fromArray(data.position);camera.quaternion.fromArray(data.quaternion);
+                        const basin=terraceWater.basins.find(entry=>entry.id===data.pool);
+                        if(basin&&terraceWater.over(basin,camera.position))terraceWater.enter(basin);
+                        isJumping=Boolean(data.vertical)&&!data.ocean&&!basin&&!flyMode;
+                        if(isJumping){playerVelocity.y=data.vertical.speed;jumpLaunchY=data.vertical.launch??null;}
+                        flyHeight=camera.position.y;maxFallHeight=isJumping?(data.vertical.peak??camera.position.y):null;
+                        lakeEntryCooldownUntil=performance.now()+1800;
+                        camera.updateMatrixWorld(true);setLakePopup(isBelowLake?'below':'hidden');
+                        surfaceWorld.visible=!(isBelowLake||isFallingThroughLake||ocean.active);caveCeiling.visible=isBelowLake||isFallingThroughLake;
+                    }
+                });
+                activeGame.persistence=persistence;
+                if(collection?.nurseryState) {
+                    await persistence.load(collection.nurseryState,loading);
+                } else if(collection) {
+                    // Old slots still retain their recorded wallet, day and time.
+                    const day=Math.max(1,Number(collection.gameDay)||1),hour=Number(collection.gameHour??8);
+                    atmosphere.startedAt=performance.now()-((day-1)*600+((hour-8+24)%24)/24*600)*1000;
+                }
+                loading.check();
+                window.activeNurseryGame=activeGame;
+                if(window.io&&typeof CityMultiplayer==='function'){
+                    const direction=new THREE.Vector3(),carWorldPosition=new THREE.Vector3();
+                    multiplayer=new CityMultiplayer({game:activeGame,display:gameDisplay,controls,stopMovement,capture:layer=>{
+                        camera.getWorldDirection(direction);
+                        const driving=neighborhood.driving,car=driving.car.root,vehicle=car.userData;
+                        const position=camera.position.toArray();
+                        position[1]-=layer==='ocean'||terraceWater.active?1.1:isCrouching?1.2:2;
+                        return {
+                            layer,position,heading:Math.atan2(direction.x,direction.z),crouched:isCrouching,
+                            moving:moveForward||moveBackward||moveLeft||moveRight,
+                            driving:driving.driving,
+                            car:{
+                                layer:driving.layer,position:car.getWorldPosition(carWorldPosition).toArray(),
+                                heading:car.rotation.y,pitch:car.rotation.x,style:vehicle.vehicleStyle,
+                                paint:'#'+vehicle.vehiclePaint.toString(16).padStart(6,'0'),size:driving.tuning.size
+                            }
+                        };
+                    }});
+                    activeGame.multiplayer=explorationMenus.multiplayer=multiplayer;
+                }
+                persistence.install();
                 animate();
                 
-                console.log('✅ ENHANCED 3D Carnivorous Plants Paradise loaded!');
-                console.log('🎮 Controls: WASD=Move, Space=Jump, G=Grab, Q=Swipe, C=Crouch, Shift=Sprint');
+                console.log('City Life Sim ready');
+                console.log('🎮 Controls: WASD=Move, E=Greenhouse door, Space=Jump, G=Grab, Q=Swipe, C=Crouch, Shift=Sprint');
                 console.log('✈️ FLY MODE: Press Caps Lock to toggle fly mode. Look up/down to fly, Space=Up');
                 console.log('⚠️ WARNING: FAST fall damage! If you fall from high altitude, you\'ll die and respawn!');
                 console.log('🌴 Explore the massive tropical island with 5 greenhouses!');
-                console.log('🏊‍♀️ DIVING: Go to pond at (15,15) and look down to dive, look up to surface!');
+                console.log('🌊 HIDDEN GARDEN: Step into the rock-ringed lake at (-25,0). Hold Caps Lock + press Space to return!');
                 
-            } catch (error) {
-                console.error('❌ Game failed:', error);
+                return true;
+            } finally {
+                restoreWorldRandom();
             }
         }
         
