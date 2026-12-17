@@ -718,10 +718,14 @@ class LowerMarket {
         }
     }
 
-    resolveMovement(previous, position, eyeHeight = 2) {
+    resolveMovement(previous, position, eyeHeight = 2, roomBoxes = []) {
         const from = previous.clone().sub(this.root.position);
         const target = position.clone().sub(this.root.position);
         const boxes = this.colliders.concat(this.buildings.map(h => h.doorBox));
+        if(roomBoxes.length) {
+            const offset=this.root.position.clone().negate();
+            for(const box of roomBoxes)boxes.push(box.clone().translate(offset));
+        }
         const resolved = WorldCollision.recover(from, boxes, [], 0.38, eyeHeight);
         const steps = Math.max(1, Math.ceil(from.distanceTo(target) / 0.16));
         const step = target.clone().sub(from).divideScalar(steps);

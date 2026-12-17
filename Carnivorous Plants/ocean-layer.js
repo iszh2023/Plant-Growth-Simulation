@@ -137,7 +137,7 @@ class OceanLayer {
         this.keys.add(event.code);
     }
 
-    move(dt,locked) {
+    move(dt,locked,roomBoxes=[]) {
         if(!this.active)return;
         this.life.update(dt);
         if(!locked)return;
@@ -149,7 +149,7 @@ class OceanLayer {
             if(push.elapsed>=push.duration)this.sharkPush=null;
             return;
         }
-        OceanLayer.swimStep(this,dt);
+        OceanLayer.swimStep(this,dt,false,roomBoxes);
         this.camera.position.y=THREE.MathUtils.clamp(this.camera.position.y,this.bottomY+1.5,this.topY-1.7);
         const dx=this.camera.position.x-this.center.x,dz=this.camera.position.z-this.center.z,r=Math.hypot(dx,dz);
         if(r>this.radius-2){this.camera.position.x=this.center.x+dx/r*(this.radius-2);this.camera.position.z=this.center.z+dz/r*(this.radius-2);}
@@ -161,7 +161,8 @@ class OceanLayer {
         }
     }
 
-    static swimStep(swimmer,dt,rise=false){
+    static swimStep(swimmer,dt,rise=false,roomBoxes=[]){
+        const previous=roomBoxes.length?swimmer.camera.position.clone():null;
         const forward=swimmer.camera.getWorldDirection(new THREE.Vector3()),right=new THREE.Vector3(1,0,0).applyQuaternion(swimmer.camera.quaternion);
         const down=swimmer.keys.has('KeyC');
         const direction=new THREE.Vector3();
@@ -173,6 +174,7 @@ class OceanLayer {
         if(rise)direction.y++;
         if(direction.lengthSq()>0){swimmer.camera.position.addScaledVector(direction.normalize(),swimmer.speed*dt);swimmer.buoyancy=0;}
         else {swimmer.buoyancy=Math.min(.18,swimmer.buoyancy+dt*.04);swimmer.camera.position.y+=swimmer.buoyancy*dt;}
+        if(previous)WorldCollision.resolveMovement(previous,swimmer.camera.position,roomBoxes,[],.38,1.5);
     }
 
     checkReturnPortal(now=performance.now()) {

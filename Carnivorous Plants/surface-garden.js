@@ -297,24 +297,9 @@ class SurfaceGarden {
         house.targetAngle = house.open ? (position.z >= house.frontZ ? 1 : -1) * Math.PI / 2 : 0;
     }
 
-    resolveMovement(previous, position, eyeHeight = 2) {
-        const movement = position.clone().sub(previous);
-        const resolved = WorldCollision.recover(previous, this.colliders, this.greenhouses, this.playerRadius, eyeHeight);
-        const steps = Math.max(1, Math.ceil(movement.length() / 0.16));
-        const step = movement.divideScalar(steps);
-        const blocked = { x: false, y: false, z: false };
-        const overlaps = point => WorldCollision.firstBlocker(point, this.colliders,
-            this.greenhouses, this.playerRadius, eyeHeight) !== null;
-        for (let i = 0; i < steps; i++) {
-            for (const axis of ['x', 'z', 'y']) {
-                if (step[axis] === 0) continue;
-                const old = resolved[axis];
-                resolved[axis] += step[axis];
-                if (overlaps(resolved)) { resolved[axis] = old; blocked[axis] = true; }
-            }
-        }
-        position.copy(resolved);
-        return blocked;
+    resolveMovement(previous, position, eyeHeight = 2, roomBoxes = []) {
+        const boxes = roomBoxes.length ? this.colliders.concat(roomBoxes) : this.colliders;
+        return WorldCollision.resolveMovement(previous, position, boxes, this.greenhouses, this.playerRadius, eyeHeight);
     }
 
     update(position, eyeHeight = 2, onFoot = true) {

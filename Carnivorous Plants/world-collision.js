@@ -40,6 +40,27 @@ class WorldCollision {
         return null;
     }
 
+    static resolveMovement(previous, position, boxes, doors, radius, eyeHeight) {
+        const movement = position.clone().sub(previous);
+        const resolved = this.recover(previous, boxes, doors, radius, eyeHeight);
+        const steps = Math.max(1, Math.ceil(movement.length() / 0.16));
+        const step = movement.divideScalar(steps);
+        const blocked = { x: false, y: false, z: false };
+        for (let i = 0; i < steps; i++) {
+            for (const axis of ['x', 'z', 'y']) {
+                if (!step[axis]) continue;
+                const old = resolved[axis];
+                resolved[axis] += step[axis];
+                if (this.firstBlocker(resolved, boxes, doors, radius, eyeHeight)) {
+                    resolved[axis] = old;
+                    blocked[axis] = true;
+                }
+            }
+        }
+        position.copy(resolved);
+        return blocked;
+    }
+
     static recover(position, boxes, doors = [], radius = 0.38, eyeHeight = 2) {
         const origin = position.clone(), queue = [origin], visited = new Set();
         // Search nearest separating faces, including combinations at door/wall corners.

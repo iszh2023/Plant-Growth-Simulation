@@ -11,17 +11,17 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
     <script src="realistic-world.js"></script>
     <script src="realistic-plants.js"></script>
-    <script src="world-collision.js?v=seed-life-1"></script>
+    <script src="world-collision.js?v=public-item-contact-1"></script>
     <script src="plant-varieties.js?v=biting-hamata-1"></script>
     <script src="botanical-models.js?v=bog-travel-1"></script>
     <script src="temperate-plants.js?v=bog-travel-1"></script>
     <script src="plant-provenance.js?v=propagation-1"></script>
     <script src="nursery-exotics.js?v=leaf-dormancy-1"></script>
     <script src="nursery-shop.js?v=city-life-1"></script>
-    <script src="surface-garden.js?v=biting-hamata-1"></script>
+    <script src="surface-garden.js?v=public-item-contact-1"></script>
     <script src="nursery-layout.js"></script>
     <script src="backup-greenhouse.js?v=private-nursery-1"></script>
-    <script src="lower-market.js?v=private-nursery-1"></script>
+    <script src="lower-market.js?v=public-item-contact-1"></script>
     <script src="lower-jungle.js?v=bog-travel-1"></script>
     <script src="jungle-bugs.js?v=biting-hamata-1"></script>
     <script src="plant-seeds.js?v=private-nursery-1"></script>
@@ -31,7 +31,7 @@
     <script src="world-atmosphere.js?v=multiplayer-1"></script>
     <script src="plant-lifecycle.js?v=private-nursery-1"></script>
     <script src="ocean-life.js?v=reef-impact-1"></script>
-    <script src="ocean-layer.js?v=terrace-water-1"></script>
+    <script src="ocean-layer.js?v=public-item-contact-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
     <script src="field-guide.js?v=reef-impact-1"></script>
     <script src="exploration-menus.js?v=multiplayer-1"></script>
@@ -39,7 +39,7 @@
     <script src="city-buildings.js?v=reef-impact-1"></script>
     <script src="city-lodging.js?v=reef-impact-1"></script>
     <script src="whiteglass-lift.js"></script>
-    <script src="whiteglass-water.js?v=reef-impact-1"></script>
+    <script src="whiteglass-water.js?v=public-item-contact-1"></script>
     <script src="whiteglass-hotel.js?v=reef-impact-1"></script>
     <script src="meadow-housing.js?v=reef-impact-1"></script>
     <script src="city-airport.js?v=reef-impact-1"></script>
@@ -894,7 +894,8 @@
                     const eyeHeight=isCrouching?1.2:2;
                     const step=lowerMarket.backup.stairFloor(camera.position,eyeHeight);
                     const base=step??(isBelowLake?hiddenPlotSurfaceY:surfaceCity.buildings.floorAt(camera.position,eyeHeight));
-                    return eyeHeight+(window.activeNurseryGame?.city.biting.floorAt(camera.position,eyeHeight,base)??base);
+                    const floor=window.activeNurseryGame?.city.biting.floorAt(camera.position,eyeHeight,base)??base;
+                    return eyeHeight+(multiplayer?.items.floorAt(playerLayer(),camera.position,eyeHeight,floor)??floor);
                 }
 
                 function beginLakeFall() {
@@ -1600,9 +1601,11 @@
                         moveForward=moveBackward=moveLeft=moveRight=false;isJumping=isCrouching=isSprinting=false;flyMode=false;
                         capsLockHeld=spaceHeld=false;playerVelocity.x=playerVelocity.y=playerVelocity.z=0;
                     }
-                    if(ocean.active)ocean.move(movementFrameScale/60,canSteer&&!neighborhood.driving.driving);
+                    if(ocean.active)ocean.move(movementFrameScale/60,canSteer&&!neighborhood.driving.driving,
+                        multiplayer?.items.solidBoxes('ocean',camera.position));
                     const swimmingOnTerrace=Boolean(terraceWater.active);
-                    if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,canSteer&&!explorationMenus.blocking);
+                    if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,canSteer&&!explorationMenus.blocking,
+                        multiplayer?.items.solidBoxes('surface',camera.position));
                     if (!ocean.active && !swimmingOnTerrace && !isDead && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
                         const lakeTransitionActive=updateLakeTransition(Math.min(frameSeconds,.45)*60);
 
@@ -1647,10 +1650,12 @@
                             const eyeHeight=isCrouching?1.2:2;
                             let collision=null;
                             if(!isBelowLake&&!isFallingThroughLake){
-                                collision=surfaceGarden.resolveMovement(prevPosition,camera.position,eyeHeight);
+                                collision=surfaceGarden.resolveMovement(prevPosition,camera.position,eyeHeight,
+                                    multiplayer?.items.solidBoxes('surface',camera.position));
                             }else if(isBelowLake){
                                 const attemptedPosition=camera.position.clone();
-                                collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight);
+                                collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight,
+                                    multiplayer?.items.solidBoxes('lower',camera.position));
                                 jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,isLocked&&!isDead);
                             }
                             if(!isFallingThroughLake)city.biting.blockSideways(prevPosition,camera.position,eyeHeight);

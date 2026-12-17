@@ -127,7 +127,7 @@ class WhiteglassWater {
         this.keys.add(event.code);
     }
 
-    move(dt,locked){
+    move(dt,locked,roomBoxes=[]){
         const basin=this.active;
         if(!basin)return;
         if(this.climb){
@@ -139,7 +139,7 @@ class WhiteglassWater {
             return;
         }
         if(!locked)return;
-        OceanLayer.swimStep(this,dt,this.keys.has('Space'));
+        OceanLayer.swimStep(this,dt,this.keys.has('Space'),roomBoxes);
         const pos=this.camera.position,clamp=THREE.MathUtils.clamp;
         pos.x=clamp(pos.x,basin.minX+.29,basin.maxX-.29);
         pos.z=clamp(pos.z,basin.minZ+.29,basin.maxZ-.29);

@@ -159,11 +159,41 @@ with sync_playwright() as playwright:
     friend.wait_for_function("""[...activeNurseryGame.multiplayer.items.items.values()].some(
         view=>view.entry?.data?.label==='Orange juice' && view.record.ownerName==='Rowan')""")
     loose_id = friend.evaluate("[...activeNurseryGame.multiplayer.items.items.keys()][0]")
+    assert friend.evaluate("""id => {
+        const a=activeNurseryGame, items=a.multiplayer.items;
+        const view=items.items.get(id), box=view.solidBounds, center=box.getCenter(new THREE.Vector3());
+        a.camera.position.set(center.x,2,box.max.z+1);
+        a.camera.lookAt(center.x,2,center.z);
+        const approach=center.clone().setY(2);
+        const blocked=a.garden.resolveMovement(a.camera.position,approach,2,items.solidBoxes('surface',approach));
+        return blocked.z && approach.z>box.max.z && !items.solidBoxes('lower',approach).length;
+    }""", loose_id)
+    friend.keyboard.press("Space")
+    friend.wait_for_function("""id => {
+        const a=activeNurseryGame, box=a.multiplayer.items.items.get(id).solidBounds;
+        if(a.camera.position.y < box.max.y+2.4)return false;
+        const center=box.getCenter(new THREE.Vector3());
+        a.camera.position.x=center.x;
+        a.camera.position.z=center.z;
+        return true;
+    }""", arg=loose_id)
+    friend.wait_for_function("""id => {
+        const a=activeNurseryGame, box=a.multiplayer.items.items.get(id).solidBounds;
+        return Math.abs(a.camera.position.y-(box.max.y+2))<.008;
+    }""", arg=loose_id)
+    assert friend.evaluate("""async id => {
+        const a=activeNurseryGame, box=a.multiplayer.items.items.get(id).solidBounds;
+        await new Promise(resolve => setTimeout(resolve,180));
+        return Math.abs(a.camera.position.y-(box.max.y+2))<.008;
+    }""", loose_id)
+    friend.keyboard.press("e")
+    assert friend.evaluate("!activeNurseryGame.city.neighborhood.food.held")
     host.keyboard.press("e")
     host.wait_for_function("activeNurseryGame.city.neighborhood.food.held?.label === 'Orange juice'")
     friend.wait_for_function("id => !activeNurseryGame.multiplayer.items.items.has(id)", arg=loose_id)
+    friend.wait_for_function("Math.abs(activeNurseryGame.camera.position.y-2)<.01")
     host.keyboard.press("z")
-    print("PASS dropping a drink with D shows its full model and the owner can retrieve it with E", flush=True)
+    print("PASS a guest can jump onto a dropped drink, only its owner can retrieve it, and its collision clears", flush=True)
 
     for destination in ("nursery", "overflow"):
         for page in (host, friend):

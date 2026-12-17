@@ -312,8 +312,34 @@ class CityMultiplayerItems {
         const model = native?.entry.model || view.entry?.model;
         const bounds = model && new THREE.Box3().setFromObject(model);
         const point = new THREE.Vector3().fromArray(record.position);
-        if (bounds && !bounds.isEmpty()) point.y = bounds.max.y;
+        view.solidBounds = null;
+        if (bounds && !bounds.isEmpty()) {
+            point.y = bounds.max.y;
+            if (view.entry) {
+                const parts = view.entry.plant?.biting?.solids;
+                view.solidBounds = bounds;
+                view.solidParts = parts ? parts.map(({mesh}) => new THREE.Box3().setFromObject(mesh)) : [bounds];
+            }
+        }
         view.label.position.copy(root.worldToLocal(point.add(new THREE.Vector3(0, .21, 0))));
+    }
+
+    solidBoxes(layer, position) {
+        const boxes = [];
+        for (const {record, solidBounds, solidParts} of this.items.values()) {
+            if (record.layer === layer && solidBounds?.distanceToPoint(position) < 4) boxes.push(...solidParts);
+        }
+        return boxes;
+    }
+
+    floorAt(layer, position, eyeHeight, floor) {
+        const feet = position.y - eyeHeight;
+        const radius = this.game.garden.playerRadius;
+        for (const box of this.solidBoxes(layer, position)) {
+            if (feet >= box.max.y - .055 && position.x > box.min.x - radius && position.x < box.max.x + radius &&
+                position.z > box.min.z - radius && position.z < box.max.z + radius) floor = Math.max(floor, box.max.y);
+        }
+        return floor;
     }
 
     disposeLabel(label) {
