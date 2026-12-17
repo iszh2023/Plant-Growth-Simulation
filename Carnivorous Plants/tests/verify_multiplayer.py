@@ -74,7 +74,7 @@ with sync_playwright() as playwright:
 
     host.get_by_label("Message").fill("Meet at the greenhouse")
     host.get_by_role("button", name="Send", exact=True).click()
-    friend.get_by_role("log").get_by_text("Meet at the greenhouse", exact=False).wait_for()
+    friend.get_by_role("log", name="Room chat").get_by_text("Meet at the greenhouse", exact=False).wait_for()
     friend.get_by_role("button", name="Close multiplayer").click()
     host.get_by_role("button", name="Close multiplayer").click()
 
@@ -140,7 +140,7 @@ with sync_playwright() as playwright:
     }""")
     assert host.evaluate("""activeNurseryGame.market.placedPots.some(pot=>
         pot.position.x===92&&pot.position.z===62&&pot.userData.pottedPlant.userData.owned)""")
-    print("PASS remote cars stay read-only and another player cannot take the owner's plant", flush=True)
+    print("PASS another player cannot drive your car or take your plant", flush=True)
     host.keyboard.press("j")
     host.get_by_role("button", name="Leave room").click()
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 0")
