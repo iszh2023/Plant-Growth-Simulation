@@ -159,11 +159,14 @@ class CityEncounters {
             swing.checked=true;
             const direction=camera.getWorldDirection(new THREE.Vector3());
             const person=this.personTarget(direction,layer),object=this.impacts.target(direction,layer);
-            if(person&&person.distance<=(object?.distance??Infinity)+.15){
+            const multiplayer=this.n.menus.multiplayer?.play,remote=multiplayer?.pickCombat(direction,layer);
+            if(remote&&remote.distance<=Math.min(person?.distance??Infinity,object?.distance??Infinity)+.07){
+                multiplayer.sendCombat(remote);
+            }else if(person&&person.distance<=(object?.distance??Infinity)+.15){
                 this.hit={person:person.person,at:now,layer,rotation:person.person.body.rotation.x};
                 person.person.root.userData.staggered=true;
                 this.city.notice('Bat','Hey! Watch where you swing that.',3000);
-            }else this.impacts.strike(object,direction,layer);
+            }else if(object&&!multiplayer?.shipImpact(object,direction,layer))this.impacts.strike(object,direction,layer);
         }
         if(t>=1)this.swing=null;
     }

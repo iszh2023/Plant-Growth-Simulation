@@ -2023,3 +2023,16 @@ body:not(.game-active) {
 .city-server-directory li p {font-size:.85rem;color:#cbd9cf;}
 .city-server-directory li h3,.city-server-directory li p {margin:0;grid-column:1;}
 .city-server-directory li button {grid-area:1/2/span 2;}
+
+.room-play-hud {position:absolute;inset:0;pointer-events:none;z-index:45;font:600 14px/1.45 system-ui,sans-serif;color:#fff3d8;}
+.room-play-hud [data-room-banner] {position:absolute;top:103px;left:50%;transform:translateX(-50%);width:min(76%,520px);text-align:center;}
+.room-play-hud [data-room-banner] p {margin:5px auto;padding:5px 9px;width:fit-content;max-width:100%;overflow-wrap:anywhere;background:#102622eb;border-radius:6px;}
+.room-play-hud [data-quick-chat] {position:absolute;bottom:19px;left:50%;transform:translateX(-50%);display:flex;align-items:end;gap:8px;padding:10px;background:#102622f5;border:1px solid #86998a;border-radius:8px;pointer-events:auto;}
+.room-play-hud [data-quick-chat] label {display:grid;gap:4px;}
+.room-play-hud [data-quick-chat] input,.room-play-hud [data-quick-chat] button {font:inherit;color:inherit;padding:7px 9px;background:#2b463d;border:1px solid #819888;border-radius:5px;}
+.room-play-hud [data-quick-chat] input {width:min(56vw,340px);}
+.room-play-hud [data-room-control] {position:absolute;left:50%;top:62px;transform:translateX(-50%);text-align:center;margin:0;padding:8px 14px;background:#402025ef;border-radius:7px;}
+.room-play-hud [data-room-control].is-spectating {inset:0;transform:none;padding-top:59px;pointer-events:auto;background:linear-gradient(#27151de0,transparent 19%);}
+.room-play-hud [hidden] {display:none;}
+.city-multiplayer-panel [data-room-admin] .multiplayer-inline {margin-top:6px;flex-wrap:wrap;}
+.city-multiplayer-panel [data-room-admin] .multiplayer-inline span {margin-right:auto;}

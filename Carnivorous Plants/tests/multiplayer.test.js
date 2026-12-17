@@ -47,6 +47,7 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.match(html, /\/multiplayer\.js/);
     assert.equal((await fetch(url + '/styles.css')).status, 200);
     assert.equal((await fetch(url + '/SERVER.js')).status, 404);
+    assert.equal((await fetch(url + '/room-actions-server.js')).status, 404);
     assert.equal((await fetch(url + '/serve_local.py')).status, 404);
     assert.equal((await fetch(url + '/images/city-life-cityscape.webp')).status, 200);
     assert.deepEqual(await (await fetch(url + '/healthz')).json(), { status: 'ok' });
@@ -95,12 +96,12 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.equal(car.driving, true);
     assert.deepEqual(car.car, {
         layer: 'lower', position: [9, -21, -31], heading: -1, pitch: .19999999999999998,
-        style: 'mustang', paint: '#e16060', size: 'large'
+        style: 'mustang', paint: '#e16060', size: 'large', strength: 'stock', condition: 0, glass: false
     });
 
     const message = receive(friend, 'room:chat');
     assert.equal(await request(host, 'room:chat', ' Meet at the café! '), true);
-    assert.deepEqual(await message, { nickname: 'Rowan', text: 'Meet at the café!' });
+    assert.deepEqual(await message, { id: host.id, nickname: 'Rowan', text: 'Meet at the café!' });
     assert.equal(await request(host, 'room:chat', 'Too soon'), false);
     assert.equal(receivedByOtherRoom, 0);
 
@@ -138,4 +139,88 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     const rejoined = await request(returning, 'room:join', { code: created.room.code, nickname: 'Casey' });
     assert.equal(rejoined.room.count, 1);
     assert.ok(rejoined.age >= 50);
+});
+
+test('shared actions use room membership, proximity, and host permissions', async t => {
+    const {server, io} = createGameServer();
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const url='http://127.0.0.1:'+server.address().port;
+    const peers=[];
+    t.after(async()=>{
+        for(const socket of peers)socket.disconnect();
+        await io.close();
+    });
+    async function connect(session){
+        const socket=client(url,{transports:['websocket'],reconnection:false,auth:{session}});
+        peers.push(socket);
+        await receive(socket,'connect');
+        return socket;
+    }
+    const host=await connect('test-room-host-session-0123456');
+    const guest=await connect('test-room-guest-session-012345');
+    const {room}=await request(host,'room:create',{nickname:'Rowan'});
+    const joined=await request(guest,'room:join',{code:room.code,nickname:'Casey'});
+    assert.equal(joined.hostId,host.id);
+    assert.equal(await request(guest,'room:admin-enable'),false);
+    const badge=receive(guest,'player:badge');
+    assert.equal(await request(host,'room:admin-enable'),true);
+    assert.deepEqual(await badge,{id:host.id,admin:true});
+    assert.equal(await request(guest,'room:admin-remove',host.id),false);
+
+    const hostState=receive(guest,'player:update'),guestState=receive(host,'player:update');
+    host.emit('player:update',{layer:'surface',position:[0,0,0],heading:0,
+        held:{kind:'plant',species:'hamata',biting:true,size:.8},
+        car:{layer:'surface',position:[22,0,22],strength:'stock'}});
+    guest.emit('player:update',{layer:'surface',position:[2,0,0],heading:0,
+        car:{layer:'surface',position:[20,0,19],strength:'armored'}});
+    assert.equal((await hostState).state.held.biting,true);
+    await guestState;
+
+    const punch=receive(guest,'room:combat');
+    assert.equal(await request(host,'room:combat',{kind:'player',target:guest.id}),true);
+    assert.equal((await punch).target,guest.id);
+    assert.equal(await request(host,'room:combat',{kind:'car',target:guest.id}),false);
+    const impact=receive(guest,'room:impact');
+    const pane={kind:'glass',layer:'surface',origin:[0,2,0],hit:[0,2,2],direction:[0,0,1]};
+    assert.equal(await request(host,'room:impact',pane),true);
+    assert.equal((await impact).kind,'glass');
+    const later=await connect('test-room-later-session-012345');
+    const result=await request(later,'room:join',{code:room.code,nickname:'Visitor'});
+    assert.equal(result.impacts.length,1);
+
+    const gift=receive(guest,'room:gift-receive');
+    let receivedGift;
+    guest.on('room:gift-receive',(data,ack)=>{receivedGift=data;ack(true);});
+    assert.equal(await request(host,'room:gift',{target:guest.id,item:{kind:'plant',species:'hamata',biting:true,meals:8}}),true);
+    await gift;
+    assert.equal(receivedGift.item.meals,8);
+    assert.equal(receivedGift.nickname,'Rowan');
+
+    const control=receive(guest,'room:control');
+    assert.equal(await request(host,'room:admin-control',guest.id),true);
+    assert.equal((await control).nickname,'Rowan');
+    const input=receive(guest,'room:input');
+    host.emit('room:admin-input',{forward:1,right:0,heading:0,jump:true});
+    assert.deepEqual(await input,{forward:1,right:0,heading:0,jump:true});
+    const released=receive(guest,'room:control');
+    assert.equal(await request(host,'room:admin-control',null),true);
+    assert.equal(await released,null);
+
+    await new Promise(resolve=>setTimeout(resolve,500));
+    const driving=receive(guest,'player:update');
+    host.emit('player:update',{layer:'surface',position:[22,0,22],heading:0,driving:true,
+        car:{layer:'surface',position:[22,0,22],strength:'stock'}});
+    await driving;
+    const crash=receive(guest,'room:combat');
+    assert.equal(await request(host,'room:combat',{kind:'crash',target:guest.id,speed:14}),true);
+    const bump=await crash;
+    assert.equal(bump.damage,1);
+    assert.ok(bump.selfDamage>1);
+    assert.equal(bump.glass,true);
+
+    const removed=receive(guest,'room:removed');
+    assert.equal(await request(host,'room:admin-remove',guest.id),true);
+    assert.equal(await removed,'Rowan');
+    assert.match((await request(guest,'room:join',{code:room.code,nickname:'Casey'})).error,/removed/);
 });

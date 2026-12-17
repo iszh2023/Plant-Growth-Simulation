@@ -238,6 +238,14 @@ class CityVehicleModels {
         return this[key];
     }
 
+    setGlass(car, broken) {
+        if(car.root.userData.multiplayerGlass===broken)return;
+        car.root.userData.multiplayerGlass=broken;
+        car.root.traverse(mesh=>{
+            if(mesh.isMesh&&mesh.material?.userData?.breakableGlass)mesh.visible=!broken;
+        });
+    }
+
     roll(car,distance,steering=0) {
         for(const {pivot,axle,front} of car.wheels){
             axle.rotation.x-=distance/.36;
@@ -647,6 +655,36 @@ class CityDriving {
         return null;
     }
 
+    multiplayerCollision(point,heading,now) {
+        const multiplayer=this.neighborhood.menus.multiplayer;
+        if(!multiplayer?.room)return false;
+        const fx=Math.sin(heading),fz=Math.cos(heading);
+        const box=new THREE.Box3(),center=new THREE.Vector3();
+        for(const peer of multiplayer.peers.values()){
+            const car=peer.car?.model;
+            if(!car?.root.visible||peer.state?.car?.layer!==this.layer)continue;
+            car.root.getWorldPosition(center);
+            if(center.distanceToSquared(point)>65)continue;
+            this.bounds(box,car,center,car.root.rotation.y);
+            if(this.penetration(box,point,fx,fz)<=this.penetration(box,this.position,Math.sin(this.heading),Math.cos(this.heading))+.0001)continue;
+            const speed=Math.abs(this.speed);
+            this.speed=0;
+            if(speed>=2.3&&now-this.impactAt>=480){
+                this.impactAt=now;
+                multiplayer.play.sendCombat({kind:'crash',target:peer.id,speed});
+            }
+            return true;
+        }
+        return false;
+    }
+
+    multiplayerDamage(amount,glass) {
+        this.damage=Math.min(100,this.damage+amount);
+        if(glass)this.models.setGlass(this.car,true);
+        this.city.notice('Car damage',this.damage+'% damage.',3000);
+        window.activeNurseryGame?.persistence?.queueSave();
+    }
+
     surfaceStep(dt,locked,now) {
         const pressed=key=>locked&&this.keys.has(key);
         const accelerator=pressed('KeyS')?-1:Number(pressed('KeyW'));
@@ -683,6 +721,7 @@ class CityDriving {
                     break;
                 }
             }
+            if(this.multiplayerCollision(point,heading,now))break;
             this.car.root.rotation.y=heading;
             if(this.borrowed&&this.overLake(point,-.60)){this.speed=0;break;}
             const home=this.neighborhood.buildings.home;
@@ -761,6 +800,7 @@ class CityDriving {
         const heading=this.heading+steer*dt*1.12*Math.sign(this.speed);
         const next=this.position.clone().addScaledVector(new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)),this.speed*dt);
         if(direction>0&&this.beginRamp(next,heading,now))return;
+        if(this.multiplayerCollision(next,heading,now))return;
         const box=new THREE.Box3();
         this.bounds(box,this.car,next,heading);
         box.translate(this.market.root.position.clone().negate());
@@ -809,6 +849,7 @@ class CityDriving {
         }
         const delta=next.clone().sub(ship);
         this.speed=delta.length()/Math.max(.001,dt);
+        if(this.multiplayerCollision(next,this.heading,now)){this.waterVelocity.set(0,0,0);return;}
         if(delta.lengthSq()>.0002){
             const angle=Math.atan2(delta.x,delta.z),turn=angle-this.heading;
             if(Math.hypot(delta.x,delta.z)>.015)this.car.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
@@ -943,7 +984,7 @@ class CityDriving {
 
     snapshot() {
         if(this.borrowed)return this.borrowed.saved;
-        return {position:this.position.toArray(),heading:this.heading,damage:this.damage,layer:this.layer,
+        return {position:this.position.toArray(),heading:this.heading,damage:this.damage,glass:Boolean(this.car.root.userData.multiplayerGlass),layer:this.layer,
             driving:this.driving,dive:this.diving,ramp:this.ramp,cockpit:Boolean(this.cockpit),rearView:this.driving&&this.rearView,tuning:{...this.tuning}};
     }
 
@@ -952,6 +993,7 @@ class CityDriving {
             if(data.tuning)this.configure({...this.tuning,...data.tuning});
             this.moveVehicleTo(data.layer||'surface');
             this.position.fromArray(data.position);this.car.root.rotation.y=data.heading;this.damage=data.damage;
+            this.models.setGlass(this.car,Boolean(data.glass));
             this.driving=Boolean(data.driving);this.diving=data.dive||null;
             this.ramp=data.ramp||null;this.cockpit=Boolean(data.cockpit);this.rearView=this.driving&&Boolean(data.rearView);
         }

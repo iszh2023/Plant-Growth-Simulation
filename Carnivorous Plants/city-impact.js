@@ -22,8 +22,8 @@ class CityImpact {
         return false;
     }
 
-    clearLine(point,layer,allowed=[]){
-        const origin=this.city.camera.position.clone(),direction=point.clone().sub(origin),distance=direction.length();
+    clearLine(point,layer,allowed=[],from=this.city.camera.position){
+        const origin=from.clone(),direction=point.clone().sub(origin),distance=direction.length();
         if(distance<.025||layer==='ocean')return true;
         const lower=layer==='lower',market=this.city.market;
         if(lower)origin.sub(market.root.position);
@@ -32,21 +32,21 @@ class CityImpact {
             ray.intersectBox(box,hit)&&origin.distanceTo(hit)<distance-.13);
     }
 
-    target(direction,layer){
+    target(direction,layer,origin=this.city.camera.position){
         const camera=this.city.camera,ray=this.raycaster.ray;
-        this.raycaster.set(camera.position,direction);
-        let best=this.waterTarget(ray,layer);
+        this.raycaster.set(origin,direction);
+        let best=this.waterTarget(ray,layer,origin===camera.position);
         if(layer==='ocean')return best;
         const point=new THREE.Vector3();
         const nearer=distance=>distance>=.035&&distance<(best?.distance??this.raycaster.far);
         const choose=(candidate,allowed)=>{
-            if(this.clearLine(candidate.point,layer,allowed))best=candidate;
+            if(this.clearLine(candidate.point,layer,allowed,origin))best=candidate;
         };
         if(layer==='surface')for(const {bounds,impactParts} of [...this.surface.chunks,...this.surface.impactBatches]){
-            if(bounds.distanceToPoint(camera.position)>this.raycaster.far||!ray.intersectsBox(bounds))continue;
+            if(bounds.distanceToPoint(origin)>this.raycaster.far||!ray.intersectsBox(bounds))continue;
             for(const part of impactParts){
                 if(part.removed||!ray.intersectBox(part.bounds,point))continue;
-                const distance=camera.position.distanceTo(point);
+                const distance=origin.distanceTo(point);
                 if(!nearer(distance))continue;
                 const allowed=part.prop?part.prop.parts.map(item=>item.collider):[part.collider,part.blocker];
                 choose({part,point:point.clone(),distance,glass:part.glass},allowed);
@@ -69,7 +69,7 @@ class CityImpact {
             const geometry=mesh.geometry;
             if(!geometry.boundingSphere)geometry.computeBoundingSphere();
             const sphere=geometry.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
-            if(camera.position.distanceTo(sphere.center)>this.raycaster.far+sphere.radius||!ray.intersectsSphere(sphere))return;
+            if(origin.distanceTo(sphere.center)>this.raycaster.far+sphere.radius||!ray.intersectsSphere(sphere))return;
             if(!glass&&!object&&sphere.radius>2.85)return;
             const hit=this.raycaster.intersectObject(mesh,false)[0];
             if(hit&&nearer(hit.distance))choose({mesh,object,point:hit.point,distance:hit.distance,glass},
@@ -109,7 +109,7 @@ class CityImpact {
         return objects;
     }
 
-    waterTarget(ray,layer){
+    waterTarget(ray,layer,local){
         const origin=ray.origin,pointAt=distance=>ray.at(distance,new THREE.Vector3());
         const ocean=this.city.ocean;
         if(layer==='ocean'&&ocean.active)return {water:true,point:pointAt(1.65),distance:1.65,normal:ray.direction.clone().negate()};
@@ -120,7 +120,7 @@ class CityImpact {
             const distance=(height-origin.y)/ray.direction.y;
             if(!Number.isFinite(distance)||distance<.055||distance>this.raycaster.far||distance>=(closest?.distance??Infinity))return;
             const point=pointAt(distance);
-            if(contains(point)&&this.clearLine(point,layer))
+            if(contains(point)&&this.clearLine(point,layer,[],origin))
                 closest={water:true,point:point.add(new THREE.Vector3(0,.035,0)),distance,normal:new THREE.Vector3(0,1,0)};
         };
         for(const basin of water.basins)check(basin.waterY,point=>water.over(basin,point));
@@ -129,7 +129,7 @@ class CityImpact {
             const radius=lake.geometry.parameters.radiusTop;
             check(lake.position.y+(lake.geometry.parameters.height??0)/2,point=>Math.hypot(point.x-lake.position.x,point.z-lake.position.z)<=radius);
         }
-        if(water.active&&!closest)return {water:true,point:pointAt(1.65),distance:1.65,normal:ray.direction.clone().negate()};
+        if(local&&water.active&&!closest)return {water:true,point:pointAt(1.65),distance:1.65,normal:ray.direction.clone().negate()};
         return closest;
     }
 
@@ -161,8 +161,16 @@ class CityImpact {
         if(part){this.removePart(part);part.collider?.makeEmpty();}
         else {
             mesh.visible=false;mesh.impactCollider?.makeEmpty();
+            const driving=this.n.driving;
+            for(let node=mesh;node;node=node.parent)if(node===driving.car.root){
+                driving.models.setGlass(driving.car,true);break;
+            }
             for(const collider of mesh.impactColliders||[])collider.makeEmpty();
         }
+        this.glassBurst(point,direction,layer);
+    }
+
+    glassBurst(point,direction,layer){
         const root=new THREE.Group();root.name='Broken glass';root.position.copy(point);this.effects.add(root);
         const shards=[];
         for(let i=0;i<13;i++){

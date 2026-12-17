@@ -24,6 +24,9 @@ class CityAdmin {
                 this.modal.querySelector('[role=status]').textContent='Incorrect code.';return;
             }
             this.enabled=true;this.toolbar.hidden=false;this.close(true);
+            const multiplayer=this.n.menus.multiplayer;
+            if(multiplayer?.room&&multiplayer.socket.id===multiplayer.hostId)
+                multiplayer.socket.emit('room:admin-enable',()=>{});
             this.toolbar.querySelector('[aria-label="Wallet in coins"]').value=this.market.balanceCents/100;
             this.say('Select Drag objects to move cars or people.');
             this.city.notice('Admin mode','Free purchases and editing controls are active.');

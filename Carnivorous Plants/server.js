@@ -6,6 +6,7 @@ const { createServer } = require('node:http');
 const path = require('node:path');
 const express = require('express');
 const { Server } = require('socket.io');
+const { item, registerRoomActions, release } = require('./room-actions-server');
 
 const ROOM_CAPACITY = 12;
 const ROOM_LIMIT = 64;
@@ -14,7 +15,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer.js?v=server-directory-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=shared-play-1" defer></script>\n    <script src="/multiplayer.js?v=shared-play-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -47,13 +48,16 @@ function normalizeState(value) {
         pitch: Math.max(-Math.PI, Math.min(Math.PI, angle(incomingCar.pitch))),
         style: CAR_STYLES.has(incomingCar.style) ? incomingCar.style : 'supra',
         paint: typeof incomingCar.paint === 'string' && /^#[a-f0-9]{6}$/i.test(incomingCar.paint) ? incomingCar.paint : '#367a73',
-        size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard'
+        size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard',
+        strength: ['reinforced','armored'].includes(incomingCar.strength) ? incomingCar.strength : 'stock',
+        condition: Number.isFinite(incomingCar.condition) ? Math.round(Math.min(100, Math.max(0, incomingCar.condition))) : 0,
+        glass: incomingCar.glass === true
     } : null;
 
     return {
         layer: value.layer, position, heading: angle(value.heading),
         crouched: value.crouched === true, moving: value.moving === true,
-        driving: Boolean(value.driving === true && car && car.layer === value.layer), car
+        driving: Boolean(value.driving === true && car && car.layer === value.layer), car, held: item(value.held)
     };
 }
 
@@ -85,7 +89,7 @@ function createGameServer() {
     app.use('/images', express.static(path.join(__dirname, 'images'), { index: false, redirect: false }));
     app.get('/:file', (request, response, next) => {
         const file = request.params.file;
-        if (!/^[a-z0-9][a-z0-9-]*\.(js|css)$/i.test(file) || file.toLowerCase() === 'server.js') return next();
+        if (!/^[a-z0-9][a-z0-9-]*\.(js|css)$/i.test(file) || ['server.js', 'room-actions-server.js'].includes(file.toLowerCase())) return next();
         response.sendFile(file, { root: __dirname, dotfiles: 'deny' }, error => {
             if (error) next(error);
         });
@@ -113,7 +117,12 @@ function createGameServer() {
         const room = socket.data.room;
         if (!room) return;
         socket.data.room = null;
+        if (room.hostId === socket.id || room.controlled === socket.id) release(io, room);
         room.players.delete(socket.id);
+        if (room.hostId === socket.id) {
+            room.hostId = room.players.keys().next().value ?? null;
+            io.to(room.channel).emit('room:host', room.hostId);
+        }
         socket.leave(room.channel);
         io.to(room.channel).emit('player:left', socket.id);
         closeRoomIfEmpty(room);
@@ -122,6 +131,7 @@ function createGameServer() {
 
     function join(socket, room, nickname) {
         const previous = socket.data.room;
+        if (room.removed.has(socket.data.memberKey)) return { error: 'The room admin removed you from this server.' };
         if (previous !== room) {
             if (room.players.size >= ROOM_CAPACITY) return { error: 'This room is full.' };
             leave(socket, false);
@@ -130,18 +140,23 @@ function createGameServer() {
             socket.data.room = room;
         }
 
-        const player = { id: socket.id, nickname, state: room.players.get(socket.id)?.state ?? null };
+        room.hostId ??= socket.id;
+        const player = { id: socket.id, nickname, admin: room.admins.has(socket.data.memberKey),
+            state: room.players.get(socket.id)?.state ?? null };
         room.players.set(socket.id, player);
         socket.to(room.channel).emit('player:joined', player);
         if (previous !== room && (previous?.public || room.public)) publishPublicRooms();
-        return { room: roomSummary(room), age: Date.now() - room.createdAt,
-            players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
+        return { room: roomSummary(room), age: Date.now() - room.createdAt, hostId: room.hostId,
+            admin: player.admin, impacts: room.impacts, players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
     }
 
     io.on('connection', socket => {
         let lastState = -Infinity;
         let lastChat = -Infinity;
         let lastCreate = -Infinity;
+        const key = socket.handshake.auth?.session;
+        socket.data.memberKey = typeof key === 'string' && /^[a-z0-9-]{24,60}$/i.test(key) ? key : socket.id;
+        registerRoomActions(io, socket, { point, leave, nicknameOf: member => member?.nickname || 'Admin' });
 
         socket.on('rooms:list', callback => {
             if (typeof callback === 'function') callback(publicRooms());
@@ -165,7 +180,8 @@ function createGameServer() {
 
             const room = {
                 code, channel: 'city:' + code, name: cleanedText(values?.name, 36) || nickname + '’s city',
-                createdAt: Date.now(), public: values?.public === true, players: new Map(), expires: null
+                createdAt: Date.now(), public: values?.public === true, players: new Map(), expires: null,
+                hostId: socket.id, controlled: null, admins: new Set(), removed: new Set(), impactId: 0, impacts: []
             };
             rooms.set(code, room);
             callback(join(socket, room, nickname));
@@ -205,13 +221,13 @@ function createGameServer() {
             const room = socket.data.room;
             const text = cleanedText(value, 180);
             if (typeof callback !== 'function') return;
-            if (!room || !text) return callback(false);
+            if (!room || !text || room.controlled === socket.id) return callback(false);
             const now = Date.now();
             if (now - lastChat < 800) return callback(false);
             lastChat = now;
 
             const author = room.players.get(socket.id);
-            io.to(room.channel).emit('room:chat', { nickname: author.nickname, text });
+            io.to(room.channel).emit('room:chat', { id: socket.id, nickname: author.nickname, text });
             callback(true);
         });
     });

@@ -1,0 +1,187 @@
+'use strict';
+
+const SPECIES = new Set(['dionaea','nepenthes','sarracenia','gaya','miranda','hamata','pinguicula','drosera','purpurea','cephalotus','darlingtonia','fern','monstera','palm','bromeliad']);
+const KINDS = new Set(['plant','seeds','bug','tray','tool','food','balloon','suitcase','bat']);
+const LAYERS = new Set(['surface','lower','ocean']);
+const clamp = (value, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
+const distance = (a, b) => a && b ? Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]) : Infinity;
+
+function item(value) {
+    if (!KINDS.has(value?.kind)) return null;
+    const result = { kind: value.kind };
+    if (['plant','seeds','tray','tool'].includes(value.kind)) {
+        if (!SPECIES.has(value.species) && value.kind !== 'tool') return null;
+        result.species = SPECIES.has(value.species) ? value.species : 'hamata';
+    }
+    switch (value.kind) {
+        case 'plant':
+            Object.assign(result, {
+                biting: value.biting === true && result.species === 'hamata',
+                seedling: value.seedling === true, age: clamp(value.age,0,900),
+                meals: Math.round(clamp(value.meals,0,1000)), size: clamp(value.size,0,1),
+                variegated: value.variegated === true, vigor: value.vigor === 1.5 ? 1.5 : 1,
+                origin: ['clone','harvested','complimentary','retail-seed','wild'].includes(value.origin) ? value.origin : 'retail-seed',
+                blooms: Math.round(clamp(value.blooms,0,40)), flowering: clamp(value.flowering,-1,75),
+                feedCount: Math.round(clamp(value.feedCount,0,1000)),
+                nurserySeconds: clamp(value.nurserySeconds,0,31536000),
+                hamataFatal: value.hamataFatal===true, failureAge: clamp(value.failureAge,0,3600),
+                pestInfested: value.pestInfested===true
+            });
+            break;
+        case 'seeds':
+            result.complimentary = value.complimentary === true;
+            result.biting = !result.complimentary && value.biting === true && result.species === 'hamata';
+            break;
+        case 'tool':
+            result.tool = value.tool === 'pesticide' ? 'pesticide' : 'shovel';
+            result.uses = Math.round(clamp(value.uses,0,20));
+            break;
+        case 'bug': result.big = value.big === true; break;
+        case 'tray':
+            result.count = Math.round(clamp(value.count,1,5));
+            result.ready = value.ready === true;
+            break;
+        case 'food':
+            if (typeof value.label !== 'string' || !value.label.trim()) return null;
+            result.label = value.label.trim().slice(0,64);
+            result.drink = value.drink === true;
+            result.hunger = clamp(value.hunger,0,.5);
+            break;
+        case 'balloon': result.color = Math.round(clamp(value.color,0,0xffffff)); break;
+    }
+    return result;
+}
+
+function combatDamage(strength, speed) {
+    const severity = clamp((speed-2.3)/16.7,0,1);
+    return strength === 'armored' ? 1 : strength === 'reinforced' ? Math.round(5+15*severity) : Math.round(10+20*severity);
+}
+
+function release(io, room) {
+    if (!room.controlled) return;
+    io.to(room.controlled).emit('room:control', null);
+    io.to(room.hostId).emit('room:controlling', null);
+    room.controlled = null;
+}
+
+function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
+    const current = () => socket.data.room;
+    const player = () => current()?.players.get(socket.id);
+    const admin = () => current()?.hostId === socket.id && player()?.admin;
+    const target = id => typeof id === 'string' && id !== socket.id ? current()?.players.get(id) : null;
+    let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0;
+    let gifting = false;
+
+    socket.on('room:admin-enable', callback => {
+        if (typeof callback !== 'function') return;
+        const room = current(), member = player();
+        if (!room || room.hostId !== socket.id || !member) return callback(false);
+        if (member.admin) return callback(true);
+        member.admin = true;
+        room.admins.add(socket.data.memberKey);
+        io.to(room.channel).emit('player:badge', { id: socket.id, admin: true });
+        callback(true);
+    });
+
+    socket.on('room:admin-control', (id, callback) => {
+        if (typeof callback !== 'function') return;
+        if (!admin() || (id !== null && !target(id))) return callback(false);
+        const room = current();
+        release(io, room);
+        if (id !== null) {
+            room.controlled = id;
+            io.to(id).emit('room:control', { id: socket.id, nickname: nicknameOf(player()) });
+            socket.emit('room:controlling', { id, nickname: nicknameOf(target(id)) });
+        }
+        callback(true);
+    });
+
+    socket.on('room:admin-input', value => {
+        const room = current(), now = Date.now();
+        if (!admin() || !room.controlled || now - lastControl < 45) return;
+        lastControl = now;
+        io.to(room.controlled).emit('room:input', {
+            forward: clamp(value?.forward,-1,1), right: clamp(value?.right,-1,1),
+            heading: clamp(value?.heading,-Math.PI,Math.PI), jump: value?.jump === true
+        });
+    });
+
+    socket.on('room:admin-remove', (id, callback) => {
+        if (typeof callback !== 'function') return;
+        const member = target(id), peer = member && io.sockets.sockets.get(id);
+        if (!admin() || !peer) return callback(false);
+        current().removed.add(peer.data.memberKey);
+        leave(peer);
+        peer.emit('room:removed', nicknameOf(player()));
+        callback(true);
+    });
+
+    socket.on('room:combat', (value, callback) => {
+        if (typeof callback !== 'function') return;
+        const room = current(), attacker = player()?.state, victim = target(value?.target)?.state;
+        const now = Date.now();
+        if (!room || !attacker || !victim || room.controlled === socket.id || now-lastCombat < 450) return callback(false);
+        const kind = value?.kind;
+        let damage = 0, selfDamage = 0, at = victim.position;
+        if (kind === 'player') {
+            if (attacker.driving || victim.driving || attacker.layer !== victim.layer ||
+                distance(attacker.position, victim.position) > 3.6) return callback(false);
+        } else if (kind === 'car') {
+            if (attacker.driving || attacker.layer !== victim.car?.layer ||
+                distance(attacker.position, victim.car.position) > 6.4) return callback(false);
+            damage = combatDamage(victim.car.strength, 2.6);
+            at = victim.car.position;
+        } else if (kind === 'crash') {
+            if (!attacker.driving || !attacker.car || attacker.car.layer !== victim.car?.layer ||
+                distance(attacker.car.position, victim.car.position) > 7.2 || clamp(value?.speed,0,33) < 2.3) return callback(false);
+            const speed = clamp(value.speed,2.3,33);
+            damage = combatDamage(victim.car.strength, speed);
+            selfDamage = combatDamage(attacker.car.strength, speed);
+            at = victim.car.position;
+        } else return callback(false);
+        lastCombat = now;
+        io.to(room.channel).emit('room:combat', {
+            kind, attacker: socket.id, target: value.target, nickname: player().nickname,
+            from: attacker.position, at, layer: kind === 'player' ? victim.layer : victim.car.layer,
+            damage, selfDamage, glass: kind === 'car' || kind === 'crash' && value.speed >= 11
+        });
+        callback(true);
+    });
+
+    socket.on('room:impact', (value, callback) => {
+        if (typeof callback !== 'function') return;
+        const room = current(), state = player()?.state, now = Date.now();
+        const origin = point(value?.origin), hit = point(value?.hit), direction = point(value?.direction);
+        if (!room || !state || state.driving || room.controlled === socket.id || now-lastWorld < 300 ||
+            !LAYERS.has(value?.layer) || state.layer !== value.layer || distance(state.position,origin) > 4 ||
+            distance(origin,hit) > 4.4 || !direction || Math.abs(Math.hypot(...direction)-1) > .02 ||
+            !['glass','prop','water'].includes(value.kind)) return callback(false);
+        lastWorld = now;
+        const entry = { id: ++room.impactId, kind: value.kind, layer: value.layer, origin, direction, hit };
+        room.impacts.push(entry);
+        if (room.impacts.length > 160) room.impacts.shift();
+        io.to(room.channel).emit('room:impact', entry);
+        callback(true);
+    });
+
+    socket.on('room:gift', (value, callback) => {
+        if (typeof callback !== 'function') return;
+        const room = current(), sender = player()?.state, receiver = target(value?.target)?.state;
+        const peer = receiver && io.sockets.sockets.get(value.target), gift = item(value?.item);
+        const now = Date.now();
+        if (!room || !sender || !peer || gifting || now-lastGift < 500 || !gift ||
+            room.controlled === socket.id || room.controlled === peer.id ||
+            sender.driving || receiver.driving || sender.layer !== receiver.layer ||
+            (gift.complimentary && sender.layer !== 'lower') ||
+            distance(sender.position, receiver.position) > 4.1) return callback(false);
+        lastGift = now;
+        gifting = true;
+        const id = socket.id + ':' + now;
+        peer.timeout(3500).emit('room:gift-receive', { id, item: gift, nickname: player().nickname }, (error, accepted) => {
+            gifting = false;
+            callback(!error && accepted === true);
+        });
+    });
+}
+
+module.exports = { item, registerRoomActions, release };

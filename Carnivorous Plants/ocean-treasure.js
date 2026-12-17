@@ -117,7 +117,7 @@ class BitingHamata {
         this.materials=Object.fromEntries(Object.entries(colors).map(([name,color])=>[name,
             new THREE.MeshStandardMaterial({color,roughness:name==='tooth'?.44:.62,side:THREE.DoubleSide})
         ]));
-        this.lastHunt=0;this.mealsToMature=18;
+        this.lastHunt=0;this.mealsToMature=18;this.platforms=[];
     }
 
     transform(plant) {
@@ -165,18 +165,20 @@ class BitingHamata {
             new THREE.Vector3(0,.04,0),new THREE.Vector3(-.14,.48,-.16),new THREE.Vector3(.11,1.02,-.25),
             new THREE.Vector3(0,1.52,-.16)
         ]);
-        shape(root,'stem',new THREE.TubeGeometry(curve,16,.105,9,false));
+        const solids=[shape(root,'stem',new THREE.TubeGeometry(curve,16,.105,9,false))];
         for(const side of [-1,1]){
             const leaf=shape(root,'leaf',new THREE.SphereGeometry(1,12,7),side*.53,.34,.04);
             leaf.scale.set(.72,.065,.21);leaf.rotation.z=side*.16;leaf.rotation.y=side*.43;
             const upper=shape(root,'leaf',new THREE.SphereGeometry(1,12,7),side*.35,.86,-.09);
             upper.scale.set(.49,.055,.16);upper.rotation.z=side*.38;upper.rotation.y=-side*.34;
+            solids.push(leaf,upper);
         }
         const head=new THREE.Group();head.position.set(0,1.53,-.16);root.add(head);
         const top=new THREE.Group(),bottom=new THREE.Group();head.add(top,bottom);
         for(const [jaw,sign] of [[top,1],[bottom,-1]]){
             const plate=shape(jaw,sign>0?'back':'jaw',new THREE.SphereGeometry(1,18,10),0,sign*.045,.34);
             plate.scale.set(.57,.13,.66);
+            solids.push(plate);
             const flesh=shape(jaw,'mouth',new THREE.SphereGeometry(1,18,8),0,-sign*.029,.37);
             flesh.scale.set(.49,.039,.57);
             const rim=shape(jaw,'lip',new THREE.TorusGeometry(.50,.051,7,23),0,0,.35);
@@ -187,7 +189,8 @@ class BitingHamata {
                 tooth.rotation.set(sign>0?Math.PI:0,0,Math.cos(angle)*.18);
             }
         }
-        return plant.biting={root,head,top,bottom,bitAt:-Infinity,heading:0,scale:.72};
+        return plant.biting={root,head,top,bottom,solids:solids.map(mesh=>({mesh,box:new THREE.Box3()})),
+            bitAt:-Infinity,heading:0,scale:.72};
     }
 
     snap(plant,now) {this.decorate(plant).bitAt=now;}
@@ -208,8 +211,29 @@ class BitingHamata {
         plant.flower.bitingSeeds=true;
     }
 
+    floorAt(position,eyeHeight,base){
+        const feet=position.y-eyeHeight;
+        let floor=base;
+        for(const box of this.platforms){
+            if(position.x<box.min.x||position.x>box.max.x||position.z<box.min.z||position.z>box.max.z||
+                feet<box.max.y-.31)continue;
+            floor=Math.max(floor,box.max.y);
+        }
+        return floor;
+    }
+
+    blockSideways(previous,position,eyeHeight){
+        if(!this.platforms.length)return;
+        const block=WorldCollision.firstBlocker(position,this.platforms,[],.17,eyeHeight);
+        if(block&&position.y-eyeHeight<block.bounds.maxY-eyeHeight-.13&&
+            !WorldCollision.inside(previous,block.bounds)){
+            position.x=previous.x;position.z=previous.z;
+        }
+    }
+
     update(now) {
         const c=this.city,bugs=c.market.bugs;
+        this.platforms.length=0;
         const forward=new THREE.Vector3(),point=new THREE.Vector3(),scale=new THREE.Vector3();
         const hunt=now>=this.lastHunt+160;
         if(hunt)this.lastHunt=now;
@@ -231,6 +255,16 @@ class BitingHamata {
             const opening=.27+Math.sin(now*.0044)*.095;
             body.top.rotation.x=-Math.max(.025,opening-cycle*.52);
             body.bottom.rotation.x=Math.max(.02,opening*.67-cycle*.36);
+            if(!held&&plant.visible&&model.visible&&!plant.userData.propagationLocked&&
+                plant.getWorldPosition(point).distanceToSquared(c.camera.position)<900&&
+                (point.y<-8)===(c.camera.position.y<-8)){
+                body.root.updateWorldMatrix(true,true);
+                for(const {mesh,box} of body.solids){
+                    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+                    box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+                    this.platforms.push(box);
+                }
+            }
             if(!hunt||plant.userData.propagationLocked)continue;
             plant.getWorldPosition(point);
             for(const key of ['wildBug','wildBigBug']){

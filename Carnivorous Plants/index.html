@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=server-directory-1">
+    <link rel="stylesheet" href="styles.css?v=shared-play-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -47,18 +47,18 @@
     <script src="adventure-park.js?v=reef-impact-1"></script>
     <script src="surface-city.js?v=reef-impact-1"></script>
     <script src="city-residents.js?v=reef-impact-1"></script>
-    <script src="ocean-treasure.js?v=biting-hamata-1"></script>
+    <script src="ocean-treasure.js?v=shared-play-1"></script>
     <script src="city-life.js?v=biting-hamata-1"></script>
-    <script src="city-vehicles.js?v=server-directory-1"></script>
+    <script src="city-vehicles.js?v=shared-play-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
-    <script src="city-admin.js?v=reef-impact-1"></script>
-    <script src="city-garage.js?v=reef-impact-1"></script>
+    <script src="city-admin.js?v=shared-play-1"></script>
+    <script src="city-garage.js?v=shared-play-1"></script>
     <script src="city-streets.js?v=reef-impact-1"></script>
     <script src="food-models.js?v=reef-impact-1"></script>
     <script src="city-food.js?v=reef-impact-1"></script>
     <script src="city-drops.js?v=reef-impact-1"></script>
-    <script src="city-impact.js?v=server-directory-1"></script>
-    <script src="city-encounters.js?v=reef-impact-1"></script>
+    <script src="city-impact.js?v=shared-play-1"></script>
+    <script src="city-encounters.js?v=shared-play-1"></script>
     <script src="city-neighborhood.js?v=reef-impact-1"></script>
     <script src="collection-store.js"></script>
     <script src="nursery-save.js?v=biting-hamata-1"></script>
@@ -891,9 +891,8 @@
                 function getGroundLevel() {
                     const eyeHeight=isCrouching?1.2:2;
                     const step=lowerMarket.backup.stairFloor(camera.position,eyeHeight);
-                    if(step!==null)return step+eyeHeight;
-                    if(isBelowLake)return hiddenPlotSurfaceY+eyeHeight;
-                    return eyeHeight+surfaceCity.buildings.floorAt(camera.position,eyeHeight);
+                    const base=step??(isBelowLake?hiddenPlotSurfaceY:surfaceCity.buildings.floorAt(camera.position,eyeHeight));
+                    return eyeHeight+(window.activeNurseryGame?.city.biting.floorAt(camera.position,eyeHeight,base)??base);
                 }
 
                 function beginLakeFall() {
@@ -1004,7 +1003,7 @@
                 let neighborhood=null,dropPressedAt=null;
                 const requestMouseLock=controls.lock.bind(controls);
                 controls.lock=()=>{
-                    if(!neighborhood?.admin.editing)return requestMouseLock();
+                    if(!neighborhood?.admin.editing&&!window.activeNurseryGame?.multiplayer?.play.controlledBy)return requestMouseLock();
                 };
                 function stopMovement() {
                     ocean.keys.clear();neighborhood?.driving.keys.clear();neighborhood?.meadow.whiteglass.water.keys.clear();
@@ -1529,12 +1528,36 @@
                 }
                 let previousFrameAt = performance.now();
                 let nextLifecycleAt=0;
-                let multiplayer=null;
+                let multiplayer=null,controlJumpHeld=false;
                 // ENHANCED ANIMATION LOOP
                 function animate() {
                     requestAnimationFrame(animate);
                     if (window.activeNurseryGame?.paused) { previousFrameAt = performance.now(); return; }
                     const frameAt = performance.now();
+                    const roomPlay=multiplayer?.play,beingControlled=Boolean(roomPlay?.controlledBy);
+                    const canSteer=isLocked||beingControlled;
+                    if(beingControlled){
+                        const input=frameAt-(roomPlay.input?.at??-Infinity)<270?roomPlay.input:null;
+                        moveForward=(input?.forward??0)>0;
+                        moveBackward=(input?.forward??0)<0;
+                        moveRight=(input?.right??0)>0;
+                        moveLeft=(input?.right??0)<0;
+                        if(input){
+                            camera.rotation.set(0,Math.PI+input.heading,0,'YXZ');
+                            if(input.jump&&!controlJumpHeld&&!isJumping&&!ocean.active&&!terraceWater.active&&
+                                camera.position.y-getGroundLevel()<.12){
+                                isJumping=true;playerVelocity.y=.6;
+                                maxFallHeight=jumpLaunchY=camera.position.y;
+                            }
+                        }
+                        controlJumpHeld=Boolean(input?.jump);
+                        const swim=neighborhood.driving.driving?neighborhood.driving:ocean.active?ocean:terraceWater.active?terraceWater:null;
+                        if(swim){
+                            swim.keys.clear();
+                            for(const [pressed,key] of [[moveForward,'KeyW'],[moveBackward,'KeyS'],[moveRight,'KeyD'],[moveLeft,'KeyA']])
+                                if(pressed)swim.keys.add(key);
+                        }
+                    }else if(controlJumpHeld)controlJumpHeld=false;
                     if(!isLocked||explorationMenus.blocking)dropPressedAt=null;
                     if(dropPressedAt!==null&&frameAt-dropPressedAt>=215){
                         if(ocean.active)ocean.keys.add('KeyD');else moveRight=true;
@@ -1575,9 +1598,9 @@
                         moveForward=moveBackward=moveLeft=moveRight=false;isJumping=isCrouching=isSprinting=false;flyMode=false;
                         capsLockHeld=spaceHeld=false;playerVelocity.x=playerVelocity.y=playerVelocity.z=0;
                     }
-                    if(ocean.active)ocean.move(movementFrameScale/60,isLocked&&!neighborhood.driving.driving);
+                    if(ocean.active)ocean.move(movementFrameScale/60,canSteer&&!neighborhood.driving.driving);
                     const swimmingOnTerrace=Boolean(terraceWater.active);
-                    if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,isLocked&&!explorationMenus.blocking);
+                    if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,canSteer&&!explorationMenus.blocking);
                     if (!ocean.active && !swimmingOnTerrace && !isDead && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
                         const lakeTransitionActive=updateLakeTransition(Math.min(frameSeconds,.45)*60);
 
@@ -1591,14 +1614,14 @@
                             console.log(`POSITION: (${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}) - Pond dist: ${distToPond.toFixed(1)}`);
                         }
                         
-                        if (isLocked||isJumping&&!flyMode&&!explorationMenus.blocking) {
+                        if (canSteer||isJumping&&!flyMode&&!explorationMenus.blocking) {
                             const prevPosition=frameStartPosition;
                             let descending=null;
                             if(lakeTransitionActive){
                                 // The lake owns vertical movement until the player lands below.
                                 playerVelocity.y=0;
                             }else{
-                                const speed=isLocked?(flyMode?(isSprinting?.30:.20):(isCrouching?.08:isSprinting?.25:.15))*movementFrameScale:0;
+                                const speed=canSteer?(flyMode?(isSprinting?.30:.20):(isCrouching?.08:isSprinting?.25:.15))*movementFrameScale:0;
                                 if(moveForward)controls.moveForward(speed);
                                 if(moveBackward)controls.moveForward(-speed);
                                 if(moveLeft)controls.moveRight(-speed);
@@ -1628,6 +1651,7 @@
                                 collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight);
                                 jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,isLocked&&!isDead);
                             }
+                            if(!isFallingThroughLake)city.biting.blockSideways(prevPosition,camera.position,eyeHeight);
                             if(!flyMode&&!isBelowLake&&!isFallingThroughLake&&terraceWater.enterAt(prevPosition,camera.position)){
                                 if(moveForward)terraceWater.keys.add('KeyW');
                                 if(moveBackward)terraceWater.keys.add('KeyS');
@@ -1655,7 +1679,7 @@
                     atmosphere.update(isBelowLake || (isFallingThroughLake && camera.position.y < 0),
                         isFallingThroughLake, ocean.active, multiplayer?.roomSeconds(frameAt));
                     propagation.update(isBelowLake&&!ocean.active,frameAt);
-                    city.update(isFallingThroughLake||isDead?null:ocean.active?'ocean':isBelowLake?'lower':'surface',movementFrameScale/60,frameAt,isLocked&&!explorationMenus.blocking);
+                    city.update(isFallingThroughLake||isDead?null:ocean.active?'ocean':isBelowLake?'lower':'surface',movementFrameScale/60,frameAt,canSteer&&!explorationMenus.blocking);
                     if(isBelowLake&&!ocean.active&&!isFallingThroughLake)
                         setLakePopup(neighborhood.driving.driving?'vehicle':'below');
                     caveCeiling.visible=isBelowLake||isFallingThroughLake;
@@ -1744,11 +1768,12 @@
                         return {
                             layer,position,heading:Math.atan2(direction.x,direction.z),crouched:isCrouching,
                             moving:moveForward||moveBackward||moveLeft||moveRight,
-                            driving:driving.driving,
+                            driving:driving.driving,held:multiplayer.play.describe(),
                             car:{
                                 layer:driving.layer,position:car.getWorldPosition(carWorldPosition).toArray(),
                                 heading:car.rotation.y,pitch:car.rotation.x,style:vehicle.vehicleStyle,
-                                paint:'#'+vehicle.vehiclePaint.toString(16).padStart(6,'0'),size:driving.tuning.size
+                                paint:'#'+vehicle.vehiclePaint.toString(16).padStart(6,'0'),size:driving.tuning.size,
+                                condition:driving.damage,strength:driving.tuning.strength,glass:Boolean(vehicle.multiplayerGlass)
                             }
                         };
                     }});

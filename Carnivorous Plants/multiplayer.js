@@ -17,12 +17,18 @@ class CityMultiplayer {
         this.since = 0;
         this.lastSent = -Infinity;
         this.request = 0;
-        this.socket = window.io({ autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 8000 });
+        let session;
+        try {
+            session = sessionStorage.getItem('city-room-session') || crypto.randomUUID();
+            sessionStorage.setItem('city-room-session', session);
+        } catch {}
+        this.socket = window.io({ autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 8000, auth: {session} });
         this.makePanel();
+        this.play = new CityMultiplayerPlay(this);
         this.listen();
     }
 
-    get open() { return this.dialog.open; }
+    get open() { return this.dialog.open || Boolean(this.play?.open); }
 
     makePanel() {
         this.button = document.createElement('button');
@@ -64,6 +70,7 @@ class CityMultiplayer {
                     <label>Message <input data-text maxlength="180" autocomplete="off"></label>
                     <button type="submit">Send</button>
                 </form>
+                <section data-room-admin aria-label="Room admin" hidden></section>
                 <button type="button" data-leave>Leave room</button>
             </div>
             <p data-status role="status"></p>`;
@@ -131,7 +138,8 @@ class CityMultiplayer {
     }
 
     close(relock) {
-        if (!this.open) return;
+        if (this.play?.open) this.play.close(relock);
+        if (!this.dialog.open) return;
         this.dialog.close();
         if (relock && this.relock) this.controls.lock();
     }
@@ -150,6 +158,7 @@ class CityMultiplayer {
         });
         this.socket.on('disconnect', () => {
             this.status.textContent = this.joined ? 'Connection interrupted. Trying to rejoin…' : 'Disconnected from multiplayer.';
+            this.play.clearRoom();
             this.clearPeers();
             this.updateRoster();
         });
@@ -216,8 +225,13 @@ class CityMultiplayer {
                 this.status.textContent = result?.error ?? 'Room request timed out. Try again.';
                 return;
             }
-            if (!reconnect) this.chat.replaceChildren();
+            if (!reconnect) { this.chat.replaceChildren();this.play.clearRoom(); }
             this.room = result.room;
+            this.hostId = result.hostId;
+            this.admin = result.admin;
+            if(this.hostId===this.socket.id && this.game.city.admin.enabled)
+                this.socket.emit('room:admin-enable',()=>{});
+            for (const effect of result.impacts || []) this.play.addImpact(effect);
             this.joined = { code: this.room.code, nickname };
             this.since = performance.now() - result.age;
             this.lastSent = -Infinity;
@@ -230,9 +244,10 @@ class CityMultiplayer {
         });
     }
 
-    leaveRoom() {
+    leaveRoom(notify = true) {
         this.request++;
-        this.socket.emit('room:leave');
+        if (notify) this.socket.emit('room:leave');
+        this.play.clearRoom();
         this.room = null;
         this.joined = null;
         this.clearPeers();
@@ -292,10 +307,11 @@ class CityMultiplayer {
         this.dialog.querySelector('[data-room-label]').textContent = this.room ?
             this.room.name + ' · ' + this.room.code : '';
         this.updateRoster();
-        if (this.open) (this.room ? this.message : this.nickname).focus();
+        if (this.dialog.open) (this.room ? this.message : this.nickname).focus();
     }
 
     updateRoster() {
+        this.play?.renderAdmin();
         if (!this.room) return;
         const names = [...this.peers.values()].map(peer => peer.nickname);
         this.dialog.querySelector('[data-roster]').textContent = 'In this room · You' + (names.length ? ', ' + names.join(', ') : '');
@@ -311,15 +327,26 @@ class CityMultiplayer {
         avatar.root.userData.remotePlayerId = player.id;
         avatar.root.visible = false;
 
-        const label = this.nameplate(player.nickname);
+        const label = this.nameplate(player.nickname, player.admin);
         avatar.root.add(label);
         label.position.y = 2.13;
         this.peers.set(player.id, {
-            id: player.id, nickname: player.nickname, state: player.state, chosenLayer: null, avatar, label, car: null
+            id: player.id, nickname: player.nickname, admin: Boolean(player.admin), state: player.state, chosenLayer: null, avatar, label, car: null
         });
     }
 
-    nameplate(text) {
+    updateBadge(id, admin) {
+        const peer = this.peers.get(id);
+        if (!peer || peer.admin === admin) return;
+        const old = peer.label, label = this.nameplate(peer.nickname,admin);
+        (old.parent || peer.avatar.root).add(label);
+        label.position.copy(old.position);
+        old.parent?.remove(old);old.material.map.dispose();old.material.dispose();
+        peer.label = label;peer.admin = admin;
+    }
+
+    nameplate(text, admin = false) {
+        if (admin) text += ' · Admin';
         const canvas = document.createElement('canvas');
         canvas.width = 384;
         canvas.height = 72;
@@ -330,7 +357,7 @@ class CityMultiplayer {
         ctx.fillStyle = '#152e29';
         const width = Math.min(canvas.width, ctx.measureText(text).width + 28);
         ctx.fillRect((canvas.width - width) / 2, 7, width, 58);
-        ctx.fillStyle = '#f8f1dd';
+        ctx.fillStyle = admin ? '#ff7777' : '#f8f1dd';
         ctx.fillText(text, canvas.width / 2, 36, width - 24);
         const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
         label.scale.set(2.6, .49, 1);
@@ -374,6 +401,8 @@ class CityMultiplayer {
         const peer = this.peers.get(id);
         if (!peer) return;
         this.dropCar(peer);
+        this.play?.clearHeldVisual(peer);
+        this.play?.dropBubble(peer);
         peer.avatar.root.parent?.remove(peer.avatar.root);
         peer.label.material.map.dispose();
         peer.label.material.dispose();
@@ -426,6 +455,8 @@ class CityMultiplayer {
         }
         const { model, paint, label: parkedLabel } = peer.car, root = model.root;
         parkedLabel.visible = !state.driving;
+        model.bumper.rotation.z = (parked.condition||0)*.0042;
+        this.models.setGlass(model, Boolean(parked.glass));
         paint.color.set(parked.paint);
         root.scale.setScalar({ compact: .86, standard: 1, large: 1.17 }[parked.size]);
         root.visible = true;
@@ -460,7 +491,11 @@ class CityMultiplayer {
             this.lastSent = now;
             this.socket.volatile.emit('player:update', this.capture(layer));
         }
-        for (const peer of this.peers.values()) this.renderPeer(peer, layer, dt, now);
+        for (const peer of this.peers.values()) {
+            this.renderPeer(peer, layer, dt, now);
+            this.play.renderPeer(peer, now);
+        }
+        this.play.update(layer, now);
     }
 }
 

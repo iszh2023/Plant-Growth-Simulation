@@ -194,7 +194,7 @@ class CityGarage {
         const lid=t<open?THREE.MathUtils.clamp((t-walk)/.9,0,1):THREE.MathUtils.clamp((close-t)/.85,0,1);
         if(d.car.frunk)d.car.frunk.rotation.x=-1.13*lid;
         if(t>=close&&!job.repaired){
-            job.repaired=true;d.damage=0;
+            job.repaired=true;d.damage=0;d.models.setGlass(d.car,false);
             this.city.notice('Mechanic','Done. Your car is repaired.');
             window.activeNurseryGame?.persistence?.save();
         }

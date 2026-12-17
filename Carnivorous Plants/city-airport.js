@@ -458,9 +458,15 @@ class CityAirport {
 
     claimSuitcase(){
         if(!['unclaimed','dropped'].includes(this.suitcase)||this.suitcaseModel.userData.batFlying||!this.n.city.market.storage.handsFree())return;
-        this.suitcase='held';const camera=this.n.city.camera;
-        camera.add(this.suitcaseModel);this.suitcaseModel.position.set(.53,-.55,-1.03);
+        this.restoreGiftSuitcase();
         this.n.city.notice('Complimentary suitcase','Press Z to stow it and add 10 backpack slots.');
+    }
+
+    restoreGiftSuitcase(){
+        this.suitcase='held';
+        this.n.city.camera.add(this.suitcaseModel);
+        this.suitcaseModel.position.set(.53,-.55,-1.03);
+        this.suitcaseModel.visible=true;
     }
 
     dropSuitcase(point){
@@ -592,6 +598,7 @@ class CityAirport {
         this.suite.restore(state.suite);
         this.windows.business.forEach(({blind},i)=>{blind.visible=Boolean(state.blinds?.[i]);});
         if(state.suitcase==='held')this.claimSuitcase();
+        if(state.suitcase==='gifted')this.suitcase='gifted';
         if(state.suitcase==='dropped'&&state.suitcaseAt){
             this.suitcase='held';this.dropSuitcase(new THREE.Vector3().fromArray(state.suitcaseAt));
         }
