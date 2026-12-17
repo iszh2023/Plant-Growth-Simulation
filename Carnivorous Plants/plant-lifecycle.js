@@ -50,6 +50,8 @@ class PlantLifecycle {
         if(slot){slot.occupant=object;object.userData.tableSlot=slot;}
         if(u.owned) {
             m.placedPots.push(model);
+            const items=m.city?.neighborhood?.menus.multiplayer?.items;
+            if(items)items.track(items.plantEntry(baby,model),items.layerOf(model));
             m.notify('New baby plant!',m.catalog[species].name+' produced a tiny baby'+(slot?' in an empty growing slot.':' beside its parent.')+' G to move it. It grows to adulthood normally.');
         } else this.wildBabyCount++;
         u.babiesProduced=(u.babiesProduced||0)+1;return true;

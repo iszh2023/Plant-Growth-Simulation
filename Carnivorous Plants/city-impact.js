@@ -32,7 +32,7 @@ class CityImpact {
             ray.intersectBox(box,hit)&&origin.distanceTo(hit)<distance-.13);
     }
 
-    target(direction,layer,origin=this.city.camera.position){
+    target(direction,layer,origin=this.city.camera.position,shared=false){
         const camera=this.city.camera,ray=this.raycaster.ray;
         this.raycaster.set(origin,direction);
         let best=this.waterTarget(ray,layer,origin===camera.position);
@@ -60,7 +60,8 @@ class CityImpact {
             const glass=Boolean(traits?.breakableGlass);
             let object,vehicleBlocker;
             for(let node=mesh;node;node=node.parent){
-                if(node===camera||node===this.effects||node.userData.remotePlayerId||node.userData.batActor||node.userData.batFlying||!glass&&node.userData.batVehicle)return;
+                if(node===camera||node===this.effects||node.userData.remotePlayerId||node.userData.roomItemPreview||node.userData.batActor||node.userData.batFlying||
+                    (shared&&loose.has(node))||!glass&&node.userData.batVehicle)return;
                 object??=loose.get(node)??this.surface.impactObjects.get(node);
                 if(node.userData.batVehicle)vehicleBlocker=node.impactBlocker;
             }

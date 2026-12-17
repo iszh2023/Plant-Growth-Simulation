@@ -152,6 +152,7 @@ class NurserySave {
             seeds:seeds.heldSeeds?this.scalar(seeds.heldSeeds):null,
             sown:seeds.sownSeeds.map(s=>({species:s.species,point:s.point.toArray(),below:s.below,layer:s.layer,origin:s.origin,
                 bitingHamata:s.bitingHamata,germinates:s.germinates,variegated:s.variegated,
+                roomItemId:s.marker.userData.roomItemId,roomItemCode:s.marker.userData.roomItemCode,roomItemLayer:s.marker.userData.roomItemLayer,
                 slot:this.slotKey(s.tableSlot),sproutIn:s.sproutAt-now})),
             storage:a.storage.items.map(e=>this.storedItem(e)),storageNext:a.storage.nextId,
             city:a.city.snapshot(this,now),
@@ -350,11 +351,10 @@ class NurserySave {
         seeds.planted=snapshot.planted.map(e=>({...e,plant:this.plants.get(e.plant)})).filter(e=>e.plant);
         if(this.loadingLayoutVersion<3)for(const node of [...m.placedPots,...seeds.planted.map(e=>e.plant)])m.departmentStore.migrateObstructed(node);
         for(const data of snapshot.sown) {
-            const marker=new THREE.Group(),point=new THREE.Vector3().fromArray(data.point);marker.position.copy(point);marker.name='sown-'+data.species+'-seed';
+            const marker=seeds.makeSeedMarker(data.species),point=new THREE.Vector3().fromArray(data.point);marker.position.copy(point);
+            if(data.roomItemId)Object.assign(marker.userData,{roomItemId:data.roomItemId,roomItemCode:data.roomItemCode,roomItemLayer:data.roomItemLayer});
             const tableSlot=this.slot(data.slot);
             if(tableSlot?.table.overflow&&this.loadingLayoutVersion<4){point.copy(tableSlot.point);marker.position.copy(point);}
-            const mound=a.garden.mesh(new THREE.SphereGeometry(.16,10,5),a.garden.materials.soil,marker);mound.scale.y=.16;
-            a.garden.mesh(new THREE.SphereGeometry(.018,6,4),seeds.seedMaterial,marker,0,.025,0);
             (data.layer==='ocean'?a.ocean.root:a.scene).add(marker);if(tableSlot)tableSlot.occupant=marker;
             if(this.loadingLayoutVersion<3&&m.departmentStore.migrateObstructed(marker))point.copy(marker.position);
             seeds.sownSeeds.push({...data,marker,point,tableSlot:marker.userData.tableSlot||tableSlot,sproutAt:now+data.sproutIn});

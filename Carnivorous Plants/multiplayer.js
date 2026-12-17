@@ -18,17 +18,19 @@ class CityMultiplayer {
         this.lastSent = -Infinity;
         this.request = 0;
         let session;
-        try {
-            session = sessionStorage.getItem('city-room-session') || crypto.randomUUID();
-            sessionStorage.setItem('city-room-session', session);
-        } catch {}
+        try { session = sessionStorage.getItem('city-room-session'); } catch {}
+        if (!session) {
+            session = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+        }
+        try { sessionStorage.setItem('city-room-session', session); } catch {}
         this.socket = window.io({ autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 8000, auth: {session} });
         this.makePanel();
         this.play = new CityMultiplayerPlay(this);
+        this.items = new CityMultiplayerItems(this);
         this.listen();
     }
 
-    get open() { return this.dialog.open || Boolean(this.play?.open); }
+    get open() { return this.dialog.open || Boolean(this.play?.open || this.items?.dialog.open); }
 
     makePanel() {
         this.button = document.createElement('button');
@@ -138,6 +140,7 @@ class CityMultiplayer {
     }
 
     close(relock) {
+        this.items?.closeGift(relock);
         if (this.play?.open) this.play.close(relock);
         if (!this.dialog.open) return;
         this.dialog.close();
@@ -159,6 +162,7 @@ class CityMultiplayer {
         this.socket.on('disconnect', () => {
             this.status.textContent = this.joined ? 'Connection interrupted. Trying to rejoin…' : 'Disconnected from multiplayer.';
             this.play.clearRoom();
+            this.items.clear();
             this.clearPeers();
             this.updateRoster();
         });
@@ -227,6 +231,7 @@ class CityMultiplayer {
             }
             if (!reconnect) { this.chat.replaceChildren();this.play.clearRoom(); }
             this.room = result.room;
+            this.items.join(result.ownerId, result.items || []);
             this.hostId = result.hostId;
             this.admin = result.admin;
             if (!this.admin) this.game.city.admin.reportLogin();
@@ -247,6 +252,7 @@ class CityMultiplayer {
         this.request++;
         if (notify) this.socket.emit('room:leave');
         this.play.clearRoom();
+        this.items.clear();
         this.room = null;
         this.joined = null;
         this.clearPeers();
@@ -495,6 +501,7 @@ class CityMultiplayer {
             this.play.renderPeer(peer, now);
         }
         this.play.update(layer, now);
+        this.items.update(now);
     }
 }
 

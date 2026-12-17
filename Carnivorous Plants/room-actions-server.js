@@ -1,6 +1,7 @@
 'use strict';
 
 const CityAdminCode = require('./city-admin-code');
+const { appearance } = require('./room-items-server');
 
 const SPECIES = new Set(['dionaea','nepenthes','sarracenia','gaya','miranda','hamata','pinguicula','drosera','purpurea','cephalotus','darlingtonia','fern','monstera','palm','bromeliad']);
 const KINDS = new Set(['plant','seeds','bug','tray','tool','food','balloon','suitcase','bat']);
@@ -33,6 +34,8 @@ function item(value) {
         case 'seeds':
             result.complimentary = value.complimentary === true;
             result.biting = !result.complimentary && value.biting === true && result.species === 'hamata';
+            result.count = Number.isFinite(value.count) ? Math.round(clamp(value.count,1,6)) :
+                result.biting ? 2 : result.complimentary ? 3 : 6;
             break;
         case 'tool':
             result.tool = value.tool === 'pesticide' ? 'pesticide' : 'shovel';
@@ -48,6 +51,7 @@ function item(value) {
             result.label = value.label.trim().slice(0,64);
             result.drink = value.drink === true;
             result.hunger = clamp(value.hunger,0,.5);
+            result.health = Number.isFinite(value.health) ? clamp(value.health,0,100) : 10;
             break;
         case 'balloon': result.color = Math.round(clamp(value.color,0,0xffffff)); break;
     }
@@ -190,7 +194,8 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
         lastGift = now;
         gifting = true;
         const id = socket.id + ':' + now;
-        peer.timeout(3500).emit('room:gift-receive', { id, item: gift, nickname: player().nickname }, (error, accepted) => {
+        const form = appearance(value.form, gift);
+        peer.timeout(3500).emit('room:gift-receive', { id, item: gift, form, nickname: player().nickname }, (error, accepted) => {
             gifting = false;
             callback(!error && accepted === true);
         });

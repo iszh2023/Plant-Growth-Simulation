@@ -28,6 +28,7 @@ class CityDrops {
         }
         if(!entry&&layer==='surface'&&this.n.airport.dropSuitcase(point)){
             city.notice('Suitcase','Use E to pick it up again.');
+            this.n.menus.multiplayer?.items.track({kind:'suitcase',model:this.n.airport.suitcaseModel});
         } else if(!entry&&this.n.airport.suitcase==='held'&&this.n.food.balloonColor===null){
             city.notice('Suitcase','Use Z to stow it while below the surface.');
             return true;
@@ -41,6 +42,7 @@ class CityDrops {
             if(entry)storage.takeFromHand(entry);
             else this.n.food.setBalloon(null);
             this.park(dropped);
+            this.n.menus.multiplayer?.items.track(dropped);
         }
         window.activeNurseryGame?.persistence?.save();
         return true;
@@ -75,34 +77,46 @@ class CityDrops {
         }
     }
 
-    pickUp(entry){
+    pickUp(entry,approved=false){
         const storage=this.market.storage;
         if(entry.kind==='balloon'){
-            if(this.n.food.balloonColor!==null){this.city.notice('Balloon','Drop the balloon you are carrying first.');return;}
+            if(this.n.food.balloonColor!==null){this.city.notice('Balloon','Drop the balloon you are carrying first.');return false;}
+        } else if(!storage.handsFree()||!storage.canUnpack(entry)){
+            this.city.notice('Pick up item','Free your hands and check that you can carry this item here.');return false;
+        }
+        if(!approved&&this.n.menus.multiplayer?.items.pickLocal(entry.model,()=>this.pickUp(entry,true)))return true;
+        if(entry.kind==='balloon'){
             this.n.food.setBalloon(entry.color);
             entry.model.parent?.remove(entry.model);
             entry.model.children[0].material.dispose();
         } else {
-            if(!storage.handsFree()||!storage.canUnpack(entry)){this.city.notice('Pick up item','Free your hands and check that you can carry this item here.');return;}
             entry.model.position.fromArray(entry.hand.position);
             entry.model.quaternion.fromArray(entry.hand.rotation);
             storage.unpackToHand(entry,performance.now());
         }
         this.items.splice(this.items.indexOf(entry),1);
         window.activeNurseryGame?.persistence?.save();
+        return true;
     }
 
     snapshot(save){
         return this.items.map(entry=>({
-            ...save.storedItem(entry),layer:entry.layer,point:entry.point.toArray(),hand:entry.hand,color:entry.color
+            ...save.storedItem(entry),layer:entry.layer,point:entry.point.toArray(),hand:entry.hand,color:entry.color,
+            roomItemId:entry.model.userData.roomItemId,roomItemCode:entry.model.userData.roomItemCode
         }));
     }
 
     restore(entries,save,now){
         for(const entry of entries||[]){
             const placement={layer:entry.layer,point:new THREE.Vector3().fromArray(entry.point),hand:entry.hand};
-            if(entry.kind==='balloon')this.park({...this.balloon(entry.color),...placement,storedAt:now});
-            else save.restoreStoredItem(entry,now,{park:item=>this.park({...item,...placement})});
+            const park=item=>{
+                if(entry.roomItemId)Object.assign(item.model.userData,{
+                    roomItemId:entry.roomItemId,roomItemCode:entry.roomItemCode,roomItemLayer:entry.layer
+                });
+                this.park({...item,...placement});
+            };
+            if(entry.kind==='balloon')park({...this.balloon(entry.color),storedAt:now});
+            else save.restoreStoredItem(entry,now,{park});
         }
     }
 }

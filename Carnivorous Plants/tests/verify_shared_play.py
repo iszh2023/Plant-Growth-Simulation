@@ -108,6 +108,125 @@ with sync_playwright() as playwright:
     host.wait_for_function("!activeNurseryGame.city.neighborhood.food.held && !activeNurseryGame.multiplayer.play.pendingGift")
     print("PASS both chat shortcuts, banner, bubble, held model, and X gift transfer", flush=True)
 
+    friend.keyboard.press("z")
+    host.evaluate("""() => {
+        const a=activeNurseryGame,m=a.market,now=performance.now();
+        const model=m.makePlant('hamata',{seedling:true,now}),plant=model.userData.pottedPlant;
+        a.garden.provenance.assign(plant,'harvested',true);
+        plant.growthState.startedAt=now-93000;
+        plant.growthState.hamataFatal=false;
+        plant.userData.feedCount=4;
+        a.camera.add(model);
+        m.held={paid:true,grown:true,item:{species:'hamata',plant,model,state:'owned'}};
+        a.garden.updatePlantGrowth(now);
+        a.camera.lookAt(5,.38,9.4);
+        m.placeHeldPlant(new THREE.Vector3(5,.03,9.4));
+    }""")
+    friend.wait_for_function("""() => [...activeNurseryGame.multiplayer.items.items.values()].some(
+        view=>view.entry?.plant?.userData.variegated)""")
+    shared_id = friend.evaluate("[...activeNurseryGame.multiplayer.items.items.keys()][0]")
+    assert friend.evaluate("""id => {
+        const view=activeNurseryGame.multiplayer.items.items.get(id);
+        return view.label.material.map.image.nameplate.text==='Rowan’s item' &&
+            view.entry.plant.userData.feedCount===4 && view.entry.plant.userData.seedGrowth>.4 &&
+            view.entry.model.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(5,.03,9.4))<.01;
+    }""", shared_id)
+    friend.evaluate("activeNurseryGame.camera.lookAt(5,.30,9.4)")
+    friend.keyboard.press("e")
+    assert friend.evaluate("""id => !activeNurseryGame.market.held &&
+        activeNurseryGame.multiplayer.items.items.get(id).record.ownerName==='Rowan'""", shared_id)
+    host.keyboard.press("x")
+    host.get_by_role("button", name="Give to Casey").click()
+    friend.wait_for_function("""id => activeNurseryGame.multiplayer.items.items.get(id)?.record.ownerName==='Casey'""",
+                             arg=shared_id)
+    host.wait_for_function("""id => !activeNurseryGame.multiplayer.items.native.has(id) &&
+        !activeNurseryGame.market.placedPots.some(model => model.userData.pottedPlant.userData.variegated)""",
+                           arg=shared_id)
+    assert friend.evaluate("""id => activeNurseryGame.multiplayer.items.items.get(id).label.material.map.image.nameplate.text
+        ==='Casey’s item'""", shared_id)
+    friend.keyboard.press("e")
+    friend.wait_for_function("""activeNurseryGame.market.held?.item.plant.userData.feedCount===4 &&
+        activeNurseryGame.market.held.item.plant.userData.variegated""")
+    host.wait_for_function("id => !activeNurseryGame.multiplayer.items.items.has(id)", arg=shared_id)
+    friend.keyboard.press("z")
+    print("PASS a variegated Hamata keeps its form and owner tag, rejects other players, and changes ownership in place", flush=True)
+
+    host.evaluate("""() => {
+        const a=activeNurseryGame,food=a.city.neighborhood.food;
+        food.hold(food.makeItem({label:'Orange juice',type:'drink',restoration:.15}));
+    }""")
+    host.keyboard.press("d")
+    friend.wait_for_function("""[...activeNurseryGame.multiplayer.items.items.values()].some(
+        view=>view.entry?.data?.label==='Orange juice' && view.record.ownerName==='Rowan')""")
+    loose_id = friend.evaluate("[...activeNurseryGame.multiplayer.items.items.keys()][0]")
+    host.keyboard.press("e")
+    host.wait_for_function("activeNurseryGame.city.neighborhood.food.held?.label === 'Orange juice'")
+    friend.wait_for_function("id => !activeNurseryGame.multiplayer.items.items.has(id)", arg=loose_id)
+    host.keyboard.press("z")
+    print("PASS dropping a drink with D shows its full model and the owner can retrieve it with E", flush=True)
+
+    for destination in ("nursery", "overflow"):
+        for page in (host, friend):
+            assert page.evaluate("""destination => {
+                const a=activeNurseryGame,m=a.market;
+                if(a.teleport(destination))return false;
+                const table=destination==='overflow'?m.overflowTables[0]:m.plantingTables[0];
+                window.testSlot=table.slots[0];
+                a.camera.position.copy(testSlot.point).add(new THREE.Vector3(0,.92,-(table.overflow?2.2:1.7)));
+                a.camera.lookAt(testSlot.point);
+                return !testSlot.occupant && m.plantingTarget(table.species||'hamata',1,true)?.slots[0]===testSlot;
+            }""", destination)
+        assert host.evaluate("""() => {
+            const a=activeNurseryGame,m=a.market,species=testSlot.table.species||'hamata';
+            const model=m.makePlant(species,{seedling:true,now:performance.now()});
+            a.camera.add(model);
+            m.held={paid:true,grown:true,item:{species,model,plant:model.userData.pottedPlant,state:'owned'}};
+            if(!m.placeHeldPlant() || testSlot.occupant!==model || model.userData.roomItemId)return false;
+            const impacts=a.city.neighborhood.encounters.impacts;
+            const origin=testSlot.point.clone().add(new THREE.Vector3(0,.22,-.7));
+            const direction=new THREE.Vector3(0,0,1);
+            return impacts.target(direction,'lower',origin)?.object?.root===model &&
+                impacts.target(direction,'lower',origin,true)?.object?.root!==model;
+        }""")
+        assert friend.evaluate("""() => {
+            const a=activeNurseryGame;
+            if(testSlot.occupant || a.multiplayer.items.items.size) return false;
+            a.seeds.giveSeeds(testSlot.table.species||'gaya');
+            a.seeds.heldSeeds.count=1;
+            return a.seeds.scatter(true) && testSlot.occupant?.name.startsWith('sown-') && !testSlot.occupant.userData.roomItemId;
+        }""")
+        friend.wait_for_function("testSlot.occupant?.userData.plantedByPlayer === true")
+        assert host.evaluate("testSlot.occupant.userData.pottedPlant && !activeNurseryGame.multiplayer.items.items.size")
+        assert friend.evaluate("!activeNurseryGame.multiplayer.items.items.size")
+    print("PASS each nursery lets both players independently grow in the same spot with no shared plant", flush=True)
+
+    for page, z in ((host, 8), (friend, 10.2)):
+        assert page.evaluate("""z => {
+            const a=activeNurseryGame;
+            if(a.teleport('greenhouse'))return false;
+            a.camera.position.set(5,2,z);a.camera.lookAt(5,.03,9.3);
+            return true;
+        }""", z)
+    assert host.evaluate("""() => {
+        const a=activeNurseryGame;
+        a.seeds.giveSeeds('gaya');
+        a.seeds.heldSeeds.count=1;
+        return a.seeds.scatter(false) && a.seeds.sownSeeds.some(seed=>seed.layer==='surface' && seed.marker.userData.roomItemId);
+    }""")
+    friend.wait_for_function("""[...activeNurseryGame.multiplayer.items.items.values()]
+        .some(view=>view.record.ownerName==='Rowan' && view.entry?.kind==='seed-marker')""")
+    friend.wait_for_function("""[...activeNurseryGame.multiplayer.items.items.values()]
+        .some(view=>view.record.ownerName==='Rowan' && view.entry?.plant?.userData.plantedByPlayer)""")
+    assert host.evaluate("""() => {
+        const a=activeNurseryGame,plant=a.seeds.planted.find(entry=>entry.layer==='surface').plant;
+        return a.market.takeGrownPlant(plant);
+    }""")
+    host.wait_for_function("activeNurseryGame.market.held?.item.species==='gaya'")
+    friend.wait_for_function("!activeNurseryGame.multiplayer.items.items.size")
+    host.keyboard.press("z")
+    host.evaluate("activeNurseryGame.camera.lookAt(5,1.25,10.2)")
+    print("PASS a public seed is visible as a mound and a sprout until the owner lifts it", flush=True)
+
     friend.evaluate("activeNurseryGame.city.neighborhood.airport.health=100")
     host.keyboard.press("q")
     host.keyboard.press("q")

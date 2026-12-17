@@ -49,6 +49,7 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.equal((await fetch(url + '/styles.css')).status, 200);
     assert.equal((await fetch(url + '/SERVER.js')).status, 404);
     assert.equal((await fetch(url + '/room-actions-server.js')).status, 404);
+    assert.equal((await fetch(url + '/room-items-server.js')).status, 404);
     assert.equal((await fetch(url + '/serve_local.py')).status, 404);
     assert.equal((await fetch(url + '/images/city-life-cityscape.webp')).status, 200);
     assert.deepEqual(await (await fetch(url + '/healthz')).json(), { status: 'ok' });
@@ -239,4 +240,116 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal(await removed,'Rowan');
     assert.match((await request(returning,'room:join',{code:room.code,nickname:'Casey'})).error,/removed/);
     assert.equal((await request(returning,'room:create',{nickname:'Casey'})).admin,false);
+});
+
+test('room placements keep their form and enforce ownership across gifts and reconnects', async t => {
+    const { server, io } = createGameServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const url = 'http://127.0.0.1:' + server.address().port;
+    const sockets = [];
+    t.after(async () => {
+        for (const socket of sockets) socket.disconnect();
+        await io.close();
+    });
+
+    async function connect(session) {
+        const socket = client(url, { transports: ['websocket'], reconnection: false, auth: { session } });
+        sockets.push(socket);
+        await receive(socket, 'connect');
+        return socket;
+    }
+
+    const host = await connect('1'.repeat(32));
+    const guest = await connect('2'.repeat(32));
+    const onlooker = await connect('3'.repeat(32));
+    const outsider = await connect('4'.repeat(32));
+    const made = await request(host, 'room:create', { nickname: 'Rowan' });
+    const room = made.room.code;
+    const joined = await request(guest, 'room:join', { code: room, nickname: 'Casey' });
+    await request(outsider, 'room:create', { nickname: 'Elsewhere' });
+    const hostSeen = receive(guest, 'player:update'), guestSeen = receive(host, 'player:update');
+    host.emit('player:update', { layer: 'surface', position: [0, 0, 0], heading: 0 });
+    guest.emit('player:update', { layer: 'surface', position: [1, 0, 0], heading: 0 });
+    await Promise.all([hostSeen, guestSeen]);
+
+    const pose = { p: [0, .42, 0], q: [0, 0, 0, 1], s: [.68, .68, .68], visible: true };
+    const value = {
+        id: 'a'.repeat(32), layer: 'surface', position: [.7, .04, 0], rotation: [0, 0, 0, 1], scale: [.8, .8, .8],
+        item: { kind: 'plant', species: 'hamata', seedling: true, variegated: true },
+        form: { container: 'pot', pose, node: { ...pose, p: [0, 0, 0] },
+            state: { seedling: true, startedAt: -82000, growthRate: .2 },
+            data: { seedGrowth: .58, origin: 'harvested', variegated: true, feedCount: 4 }, buds: [], pitchers: [] }
+    };
+    for (const [index, position] of [[5, -17, -35], [0, -17, -88]].entries()) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const hidden = { ...value, id: (index + 7).toString().repeat(32), position };
+        const state = receive(guest, 'player:update');
+        host.emit('player:update', { layer: 'lower', position, heading: 0, held: value.item });
+        assert.equal((await state).state.held, null);
+        assert.equal(await request(host, 'room:item:place', { ...hidden, layer: 'lower' }), false);
+        assert.equal(await request(host, 'room:item:place', hidden), false);
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const returnedToSurface = receive(guest, 'player:update');
+    host.emit('player:update', { layer: 'surface', position: [0, 0, 0], heading: 0 });
+    await returnedToSurface;
+    const visible = once(guest, 'room:item:placed');
+    assert.equal(await request(host, 'room:item:place', value), true);
+    const [code, placed] = await visible;
+    assert.equal(code, room);
+    assert.equal(placed.ownerName, 'Rowan');
+    assert.equal(placed.ownerId, made.ownerId);
+    assert.deepEqual(placed.form.pose, pose);
+    const late = await request(onlooker, 'room:join', { code: room, nickname: 'Late' });
+    assert.equal(late.items[0].id, value.id);
+    assert.equal((await request(outsider, 'room:join', { code: room, nickname: 'Elsewhere' })).items.length, 1);
+    assert.equal(await request(guest, 'room:item:take', value.id), null);
+    assert.equal(await request(guest, 'room:item:remove', value.id), false);
+    assert.equal(await request(guest, 'room:item:place', { ...value, ownerId: made.ownerId }), false);
+    assert.equal(await request(guest, 'room:item:gift', { id: value.id, target: host.id }), false);
+
+    const changed = once(onlooker, 'room:item:placed');
+    assert.equal(await request(host, 'room:item:gift', { id: value.id, target: guest.id }), true);
+    const [, gifted] = await changed;
+    assert.equal(gifted.ownerId, joined.ownerId);
+    assert.equal(gifted.ownerName, 'Casey');
+    assert.deepEqual(gifted.form, placed.form);
+    assert.deepEqual(gifted.position, placed.position);
+    assert.equal(await request(host, 'room:item:take', value.id), null);
+    guest.disconnect();
+    const back = await connect('2'.repeat(32));
+    const rejoined = await request(back, 'room:join', { code: room, nickname: 'Casey' });
+    assert.equal(rejoined.ownerId, joined.ownerId);
+    assert.equal(rejoined.items[0].ownerId, rejoined.ownerId);
+    const canTake = receive(host, 'player:update');
+    back.emit('player:update', { layer: 'surface', position: [1, 0, 0], heading: 0 });
+    await canTake;
+    assert.equal((await request(back, 'room:item:take', value.id)).id, value.id);
+    assert.equal(await request(back, 'room:item:take', value.id), null);
+
+    const mound = { ...value, id: 'b'.repeat(32), item: { kind: 'seed-marker', species: 'hamata' }, form: null };
+    const sown = once(back, 'room:item:placed');
+    assert.equal(await request(host, 'room:item:place', mound), true);
+    assert.equal((await sown)[1].item.kind, 'seed-marker');
+    assert.equal(await request(host, 'room:item:take', mound.id), null);
+    const germinated = once(back, 'room:item:placed');
+    assert.equal(await request(host, 'room:item:place', { ...value, id: mound.id }), true);
+    assert.equal((await germinated)[1].item.kind, 'plant');
+
+    const removed = once(back, 'room:item:removed');
+    assert.equal(await request(host, 'room:item:place', { ...value, id: mound.id, position: [5, -17, -35] }), false);
+    assert.deepEqual(await removed, [room, mound.id]);
+
+    for (const [layer, position] of [
+        ['surface', [5, .04, -35]],
+        ['lower', [10, -17, -63]],
+        ['lower', [14, -11.45, -35]],
+        ['ocean', [0, -75, -88]]
+    ]) {
+        const outsideNurseries = once(back, 'room:item:placed');
+        assert.equal(await request(host, 'room:item:place', { ...value, id: mound.id, layer, position }), true);
+        assert.deepEqual((await outsideNurseries)[1].position, position);
+        assert.equal(await request(host, 'room:item:remove', mound.id), true);
+    }
 });

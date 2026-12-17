@@ -1,12 +1,14 @@
 'use strict';
 
-const { randomBytes } = require('node:crypto');
+const { createHmac, randomBytes } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const path = require('node:path');
 const express = require('express');
 const { Server } = require('socket.io');
 const { item, registerRoomActions, release } = require('./room-actions-server');
+const { registerRoomItems } = require('./room-items-server');
+const NurseryLayout = require('./nursery-layout');
 
 const ROOM_CAPACITY = 12;
 const ROOM_LIMIT = 64;
@@ -15,7 +17,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=shared-play-1" defer></script>\n    <script src="/multiplayer.js?v=room-badges-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=private-nursery-1" defer></script>\n    <script src="/multiplayer-items.js?v=private-nursery-1" defer></script>\n    <script src="/multiplayer.js?v=private-nursery-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -57,7 +59,8 @@ function normalizeState(value) {
     return {
         layer: value.layer, position, heading: angle(value.heading),
         crouched: value.crouched === true, moving: value.moving === true,
-        driving: Boolean(value.driving === true && car && car.layer === value.layer), car, held: item(value.held)
+        driving: Boolean(value.driving === true && car && car.layer === value.layer), car,
+        held: NurseryLayout.privateAt(position) ? null : item(value.held)
     };
 }
 
@@ -75,7 +78,7 @@ function mayConnect(request, accept) {
 function createGameServer() {
     const app = express();
     const server = createServer(app);
-    const io = new Server(server, { maxHttpBufferSize: 8 * 1024, allowRequest: mayConnect });
+    const io = new Server(server, { maxHttpBufferSize: 48 * 1024, allowRequest: mayConnect });
     const rooms = new Map();
     app.disable('x-powered-by');
 
@@ -89,7 +92,7 @@ function createGameServer() {
     app.use('/images', express.static(path.join(__dirname, 'images'), { index: false, redirect: false }));
     app.get('/:file', (request, response, next) => {
         const file = request.params.file;
-        if (!/^[a-z0-9][a-z0-9-]*\.(js|css)$/i.test(file) || ['server.js', 'room-actions-server.js'].includes(file.toLowerCase())) return next();
+        if (!/^[a-z0-9][a-z0-9-]*\.(js|css)$/i.test(file) || /(?:^|-)server\.js$/i.test(file)) return next();
         response.sendFile(file, { root: __dirname, dotfiles: 'deny' }, error => {
             if (error) next(error);
         });
@@ -141,13 +144,15 @@ function createGameServer() {
         }
 
         room.hostId ??= socket.id;
-        const player = { id: socket.id, nickname, admin: room.admins.has(socket.data.memberKey),
+        const ownerId = createHmac('sha256', room.itemKey).update(socket.data.memberKey).digest('hex');
+        const player = { id: socket.id, nickname, ownerId, admin: room.admins.has(socket.data.memberKey),
             state: room.players.get(socket.id)?.state ?? null };
         room.players.set(socket.id, player);
         socket.to(room.channel).emit('player:joined', player);
         if (previous !== room && (previous?.public || room.public)) publishPublicRooms();
-        return { room: roomSummary(room), age: Date.now() - room.createdAt, hostId: room.hostId,
-            admin: player.admin, impacts: room.impacts, players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
+        return { room: roomSummary(room), age: Date.now() - room.createdAt, hostId: room.hostId, ownerId,
+            admin: player.admin, impacts: room.impacts, items: [...room.items.values()],
+            players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
     }
 
     io.on('connection', socket => {
@@ -157,6 +162,7 @@ function createGameServer() {
         const key = socket.handshake.auth?.session;
         socket.data.memberKey = typeof key === 'string' && /^[a-z0-9-]{24,60}$/i.test(key) ? key : socket.id;
         registerRoomActions(io, socket, { point, leave, nicknameOf: member => member?.nickname || 'Admin' });
+        registerRoomItems(io, socket, { point, item });
 
         socket.on('rooms:list', callback => {
             if (typeof callback === 'function') callback(publicRooms());
@@ -181,7 +187,8 @@ function createGameServer() {
             const room = {
                 code, channel: 'city:' + code, name: cleanedText(values?.name, 36) || nickname + '’s city',
                 createdAt: Date.now(), public: values?.public === true, players: new Map(), expires: null,
-                hostId: socket.id, controlled: null, admins: new Set(), removed: new Set(), impactId: 0, impacts: []
+                hostId: socket.id, controlled: null, admins: new Set(), removed: new Set(), impactId: 0, impacts: [],
+                itemKey: randomBytes(32), items: new Map()
             };
             rooms.set(code, room);
             callback(join(socket, room, nickname));

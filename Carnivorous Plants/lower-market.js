@@ -43,7 +43,8 @@ class LowerMarket {
         this.dialogue = document.getElementById('market-dialogue');
         // Extra floor area for twelve glass rooms and a clear entrance foyer.
         this.shop = this.createBuilding(-22, -44, 48, 62, 'ROOT & TRAP · BOTANICAL DEPARTMENT STORE', 0x59765c);
-        this.workplace = this.createBuilding(30, -34, 34, 42, 'YOUR PLANT NURSERY', 0x577985, true);
+        const {x,z,width,depth}=NurseryLayout.workplace;
+        this.workplace = this.createBuilding(x, z, width, depth, 'YOUR PLANT NURSERY', 0x577985, true);
         this.buildShop();
         this.buildWorkplace();
         this.backup=new BackupGreenhouse(this);
@@ -96,7 +97,8 @@ class LowerMarket {
             side: THREE.DoubleSide, depthWrite: false
         });
         glass.userData.breakableGlass=true;
-        const height = 5.5, front = z + depth / 2, doorWidth = 3.2, doorHeight = 3.5;
+        const {eaveHeight:height,roofRise:rise}=NurseryLayout.workplace;
+        const front = z + depth / 2, doorWidth = 3.2, doorHeight = 3.5;
         for(const side of [-1,1]) {
             this.box(x+side*width/2,.55,z,.25,1.1,depth,wall);
             this.box(x+side*width/2,3.2,z,.18,4.2,depth,glass);
@@ -114,7 +116,7 @@ class LowerMarket {
         }
         this.box(x, doorHeight + (height - doorHeight) / 2, front,
             doorWidth, height - doorHeight, 0.25, trim);
-        const rise=1.8,slope=Math.atan2(rise,width/2);
+        const slope=Math.atan2(rise,width/2);
         for(const side of [-1,1]) {
             const roof=this.box(x+side*width/4,height+rise/2,z,Math.hypot(width/2,rise)+.2,.12,depth+.5,glass,false);
             roof.rotation.z=-side*slope;
@@ -446,6 +448,12 @@ class LowerMarket {
             chosen=model;best=score;
         }
         if(!chosen)return false;
+        const items=this.city?.neighborhood?.menus.multiplayer?.items;
+        return items?.pickLocal(chosen,()=>this.takePlacedPot(chosen))||this.takePlacedPot(chosen);
+    }
+
+    takePlacedPot(chosen) {
+        if(!chosen.parent||!this.storage.handsFree())return false;
         const plant=chosen.userData.pottedPlant,species=plant.userData.growthSpecies;
         this.botanicals.vines?.detach(plant);
         if(chosen.userData.tableSlot){chosen.userData.tableSlot.occupant=null;delete chosen.userData.tableSlot;}
@@ -485,6 +493,7 @@ class LowerMarket {
         this.notify('Plant',this.catalog[species].name+(table?' placed in '+(table.table.overflow?'overflow':'its nursery')+' slot; it keeps growing here.':' placed.')+' G picks up this same pot. Z stores it when held.');
         if(table?.table.overflow)this.enforceOverflow();
         if(!below&&!ocean?.active)this.city?.neighborhood?.streets.planted(point);
+        this.city?.neighborhood?.menus.multiplayer?.items.track({kind:'plant',model,plant,held});
         return true;
     }
 
@@ -612,9 +621,10 @@ class LowerMarket {
         });
     }
 
-    takeGrownPlant(plant) {
+    takeGrownPlant(plant,approved=false) {
         if(this.held||this.bugs?.heldBug||this.seedSystem?.heldSeeds||this.propagation?.heldTray||this.city?.heldTool||!plant.userData.plantedByPlayer||
             plant.userData.dead||plant.userData.propagationLocked||plant.userData.harvested)return false;
+        if(!approved&&this.city?.neighborhood?.menus.multiplayer?.items.pickLocal(plant,()=>this.takeGrownPlant(plant,true)))return true;
         const species=plant.userData.growthSpecies,value=this.plantValue(plant),model=new THREE.Group();
         this.botanicals.vines?.detach(plant);
         const pot=this.mesh(new THREE.CylinderGeometry(.34,.25,.40,24),this.botanicals.materials.pot,model,0,.2,0);
@@ -625,6 +635,7 @@ class LowerMarket {
         model.userData.pottedPlant=plant;model.userData.species=species;
         this.camera.add(model);model.position.set(.52,-.68,-1.45);model.scale.setScalar(species==='miranda'?.34:.48);
         this.held={item:{species,model,plant,state:'grown'},paid:true,grown:true,value};
+        if(this.seedSystem)this.seedSystem.planted=this.seedSystem.planted.filter(entry=>entry.plant!==plant);
         const sellable=plant.userData.lifeStage==='adult'||plant.userData.bitingHamata;
         this.notify('Nursery','Lifted '+plant.userData.plantLabel+(sellable?' • worth '+this.money(value):' seedling')+
             '. G: move to a growing slot or floor; Z: store.');return true;

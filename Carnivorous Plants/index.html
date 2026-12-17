@@ -19,16 +19,17 @@
     <script src="nursery-exotics.js?v=leaf-dormancy-1"></script>
     <script src="nursery-shop.js?v=city-life-1"></script>
     <script src="surface-garden.js?v=biting-hamata-1"></script>
-    <script src="backup-greenhouse.js?v=reef-impact-1"></script>
-    <script src="lower-market.js?v=biting-hamata-1"></script>
+    <script src="nursery-layout.js"></script>
+    <script src="backup-greenhouse.js?v=private-nursery-1"></script>
+    <script src="lower-market.js?v=private-nursery-1"></script>
     <script src="lower-jungle.js?v=bog-travel-1"></script>
     <script src="jungle-bugs.js?v=biting-hamata-1"></script>
-    <script src="plant-seeds.js?v=server-directory-1"></script>
+    <script src="plant-seeds.js?v=private-nursery-1"></script>
     <script src="nursery-propagation.js?v=city-life-1"></script>
     <script src="jungle-tiger.js?v=reef-impact-1"></script>
     <script src="lower-collectibles.js?v=bog-travel-1"></script>
     <script src="world-atmosphere.js?v=multiplayer-1"></script>
-    <script src="plant-lifecycle.js?v=biting-hamata-1"></script>
+    <script src="plant-lifecycle.js?v=private-nursery-1"></script>
     <script src="ocean-life.js?v=reef-impact-1"></script>
     <script src="ocean-layer.js?v=terrace-water-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
@@ -58,11 +59,11 @@
     <script src="food-models.js?v=reef-impact-1"></script>
     <script src="city-food.js?v=reef-impact-1"></script>
     <script src="city-drops.js?v=reef-impact-1"></script>
-    <script src="city-impact.js?v=shared-play-1"></script>
+    <script src="city-impact.js?v=private-nursery-1"></script>
     <script src="city-encounters.js?v=shared-play-1"></script>
     <script src="city-neighborhood.js?v=reef-impact-1"></script>
     <script src="collection-store.js"></script>
-    <script src="nursery-save.js?v=biting-hamata-1"></script>
+    <script src="nursery-save.js?v=private-nursery-1"></script>
     <script src="in-game-store.js?v=full-save-1"></script>
     <!-- online multiplayer -->
 </head>
@@ -406,7 +407,7 @@
 
                 // This is the open blue lake ringed with rocks, away from the plant tables.
                 // Share its dimensions between the water, island opening and drop trigger.
-                const blueLakeLayout = { x: -25, z: 0, radius: 8, segments: 16 };
+                const blueLakeLayout = { x: NurseryLayout.market.x, z: NurseryLayout.market.z, radius: 8, segments: 16 };
                 const greenhouseLayouts = [
                     { x: 0, z: -25, width: 20, depth: 15, name: 'Main Greenhouse', rearOpening:BackupGreenhouse.rearOpening },
                     { x: -31, z: -22, width: 15, depth: 12, name: 'West Greenhouse' },
@@ -583,7 +584,7 @@
                 const lakeEntryRay = new THREE.Raycaster();
                 const lakeEntryDirection = new THREE.Vector3(0, -1, 0);
                 const lakeEntryOrigin = new THREE.Vector3();
-                const hiddenPlotSurfaceY = -18;
+                const hiddenPlotSurfaceY = NurseryLayout.market.y;
                 const hiddenPlotStandingY = hiddenPlotSurfaceY + 2;
                 // A 200-unit-wide lower world: twice the upper island's width.
                 const hiddenPlotRadius = 155;
@@ -1769,7 +1770,7 @@
                         return {
                             layer,position,heading:Math.atan2(direction.x,direction.z),crouched:isCrouching,
                             moving:moveForward||moveBackward||moveLeft||moveRight,
-                            driving:driving.driving,held:multiplayer.play.describe(),
+                            driving:driving.driving,held:NurseryLayout.privateAt(position)?null:multiplayer.play.describe(),
                             car:{
                                 layer:driving.layer,position:car.getWorldPosition(carWorldPosition).toArray(),
                                 heading:car.rotation.y,pitch:car.rotation.x,style:vehicle.vehicleStyle,

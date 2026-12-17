@@ -108,8 +108,8 @@ class CityFood {
         window.activeNurseryGame?.persistence?.save();return true;
     }
 
-    makeItem({label,type='food',restoration=0}){
-        return {label,type,restoration,health:10,model:this.models.make(label,type)};
+    makeItem({label,type='food',restoration=0,health=10}){
+        return {label,type,restoration,health,model:this.models.make(label,type)};
     }
 
     hold(item){

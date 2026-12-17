@@ -574,6 +574,7 @@ class CityNeighborhood {
             return;
         }
         this.drops.targets(add,layer);
+        this.menus.multiplayer?.items.targets(add,layer);
         if(layer==='surface'){
             this.airport.targets(add);
             const region=this.airport.region(this.city.camera.position);
@@ -622,6 +623,7 @@ class CityNeighborhood {
                 break;
             }
             case 'dropped-item':this.drops.pickUp(target.data);break;
+            case 'room-item':this.menus.multiplayer?.items.pickRemote(target.data);break;
             case 'home-tv':this.delivery.show();break;
             case 'garage-service':this.driving.repair();break;
             case 'your-car':this.driving.enter();break;

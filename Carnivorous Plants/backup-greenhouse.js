@@ -17,8 +17,9 @@ class BackupGreenhouse {
     }
 
     constructor(market) {
-        this.market=market;this.floor=market.root.position.y;this.x=-3.6;
-        this.z=-90.5;this.width=44;this.depth=50;this.front=this.z+this.depth/2;
+        this.market=market;this.floor=market.root.position.y;
+        const {x,z,width,depth}=NurseryLayout.overflow;
+        Object.assign(this,{x,z,width,depth,front:z+depth/2});
         this.center=new THREE.Vector3(this.x,this.floor,this.z);
         this.stairs=new THREE.Group();this.stairs.name='Staircase from main greenhouse';market.scene.add(this.stairs);
         this.room=new THREE.Group();this.room.name='Underground backup greenhouse';market.root.add(this.room);
@@ -114,7 +115,7 @@ class BackupGreenhouse {
             panes.push(mesh);
         };
         place('stone',0,.015,z,w,.07,d);
-        place('frame',0,7.5,z,w,.16,d);
+        place('frame',0,NurseryLayout.overflow.roofHeight,z,w,.16,d);
         for(const side of [-1,1]){
             place('stone',side*w/2,.60,z,.28,1.20,d);
             pane(side*w/2,3.94,z,.21,5.5,d);

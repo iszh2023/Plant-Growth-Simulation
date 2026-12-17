@@ -234,11 +234,11 @@ class CityMultiplayerPlay {
                     feedCount:u.feedCount,nurserySeconds:u.adultNurserySeconds,
                     hamataFatal:state.hamataFatal,failureAge:state.failureAge,pestInfested:u.pestInfested};
             }
-            case 'seeds': return {kind,species:data.species,biting:data.bitingHamata,complimentary:data.origin==='complimentary'};
+            case 'seeds': return {kind,species:data.species,count:data.count,biting:data.bitingHamata,complimentary:data.origin==='complimentary'};
             case 'bug': return {kind,big:data.big};
             case 'tray': return {kind,species:data.species,count:data.clones.length,ready:data.stage==='ready'};
             case 'tool': return {kind,tool:data.kind,species:data.species,uses:data.uses};
-            case 'food': return {kind,label:data.label,drink:data.type==='drink',hunger:data.restoration};
+            case 'food': return {kind,label:data.label,drink:data.type==='drink',hunger:data.restoration,health:data.health};
             case 'balloon': return {kind,color:entry.color};
             default: return {kind};
         }
@@ -339,6 +339,7 @@ class CityMultiplayerPlay {
     sendGift() {
         if (this.pendingGift || this.controlsPlayer || this.n.driving.driving) return;
         const entry = this.heldEntry();
+        if (!entry && this.mp.items.offerGift()) return;
         if (!entry || !this.game.storage.canUnpack(entry) ||
             entry.kind==='plant' && (!entry.held.paid||entry.plant.userData.dead)) {
             this.game.city.notice('Gift', 'Hold an item you own and look at a nearby player.');
@@ -351,6 +352,7 @@ class CityMultiplayerPlay {
         }
         const {storage} = this.game, {food,airport,encounters} = this.n;
         const descriptor = this.describe(entry);
+        const form = this.mp.items.form(entry);
         if (entry.kind === 'balloon') food.setBalloon(null);
         else if (entry.kind === 'suitcase') airport.suitcase = 'gifted';
         else if (entry.kind === 'bat') encounters.stow();
@@ -360,7 +362,7 @@ class CityMultiplayerPlay {
         }
         entry.storedAt = performance.now();
         this.pendingGift = entry;
-        this.socket.timeout(5700).emit('room:gift', {target:peer.id,item:descriptor}, (error, accepted) => {
+        this.socket.timeout(5700).emit('room:gift', {target:peer.id,item:descriptor,form}, (error, accepted) => {
             this.pendingGift = null;
             if (!error && accepted) {
                 this.disposeGift(entry);
@@ -389,12 +391,14 @@ class CityMultiplayerPlay {
         }
     }
 
-    receiveGift({id,item,nickname}) {
+    receiveGift({id,item,form,nickname}) {
         if (this.gifts.has(id)) return true;
         const g=this.game,m=g.market,now=performance.now(),storage=g.storage,{airport,food}=this.n;
         if (!this.mp.room || this.game.paused || this.controlsPlayer || this.n.driving.driving ||
             !storage.handsFree() || !storage.canUse() || this.n.encounters.equipped) return false;
-        if (item.kind === 'balloon') {
+        if (form && ['plant','tray'].includes(item.kind)) {
+            this.mp.items.adopt(this.mp.items.makeEntry({ id, item, form }));
+        } else if (item.kind === 'balloon') {
             if (food.balloonColor !== null) return false;
             food.setBalloon(item.color);
         } else if (item.kind === 'suitcase') {
@@ -407,7 +411,7 @@ class CityMultiplayerPlay {
         } else if (item.kind === 'bat') {
             this.n.encounters.batKey();
         } else if (item.kind === 'food') {
-            food.hold(food.makeItem({label:item.label,type:item.drink?'drink':'food',restoration:item.hunger}));
+            food.hold(food.makeItem({label:item.label,type:item.drink?'drink':'food',restoration:item.hunger,health:item.health}));
         } else if (item.kind === 'tool') {
             g.city.carryTool(g.city.makeTool(item.tool,item));
         } else if (item.kind === 'bug') {
@@ -533,7 +537,7 @@ class CityMultiplayerPlay {
         this.impacts=this.impacts.filter(effect=>{
             if(effect.layer!==layer || origin.distanceToSquared(new THREE.Vector3().fromArray(effect.hit))>110*110) return true;
             const hits=this.n.encounters.impacts, direction=new THREE.Vector3().fromArray(effect.direction);
-            const hit=hits.target(direction,layer,new THREE.Vector3().fromArray(effect.origin));
+            const hit=hits.target(direction,layer,new THREE.Vector3().fromArray(effect.origin),true);
             const point=new THREE.Vector3().fromArray(effect.hit);
             if (hit && point.distanceTo(hit.point)<.85 && effect.kind===(hit.water?'water':hit.glass?'glass':'prop'))
                 hits.strike(hit,direction,layer);

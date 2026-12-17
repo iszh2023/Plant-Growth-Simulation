@@ -456,10 +456,12 @@ class CityAirport {
         window.activeNurseryGame?.persistence?.save();
     }
 
-    claimSuitcase(){
-        if(!['unclaimed','dropped'].includes(this.suitcase)||this.suitcaseModel.userData.batFlying||!this.n.city.market.storage.handsFree())return;
+    claimSuitcase(approved=false){
+        if(!['unclaimed','dropped'].includes(this.suitcase)||this.suitcaseModel.userData.batFlying||!this.n.city.market.storage.handsFree())return false;
+        if(!approved&&this.n.menus.multiplayer?.items.pickLocal(this.suitcaseModel,()=>this.claimSuitcase(true)))return true;
         this.restoreGiftSuitcase();
         this.n.city.notice('Complimentary suitcase','Press Z to stow it and add 10 backpack slots.');
+        return true;
     }
 
     restoreGiftSuitcase(){
@@ -588,6 +590,10 @@ class CityAirport {
     snapshot(){
         return {paid:this.paid.slice(),cabins:this.cabins.slice(),flight:this.flight&&{...this.flight},
             health:this.health,suitcase:this.suitcase,suitcaseAt:this.suitcaseAt?.toArray(),suite:this.suite.settings(),
+            suitcaseRoom:this.suitcase==='dropped'&&this.suitcaseModel.userData.roomItemId ? {
+                roomItemId:this.suitcaseModel.userData.roomItemId,roomItemCode:this.suitcaseModel.userData.roomItemCode,
+                roomItemLayer:'surface'
+            } : undefined,
             blinds:this.windows.business.map(({blind})=>blind.visible)};
     }
     restore(state,now){
@@ -601,6 +607,7 @@ class CityAirport {
         if(state.suitcase==='gifted')this.suitcase='gifted';
         if(state.suitcase==='dropped'&&state.suitcaseAt){
             this.suitcase='held';this.dropSuitcase(new THREE.Vector3().fromArray(state.suitcaseAt));
+            if(state.suitcaseRoom)Object.assign(this.suitcaseModel.userData,state.suitcaseRoom);
         }
         if(state.suitcase==='stowed'){this.suitcase='held';this.stowSuitcase();}
         this.syncGates();

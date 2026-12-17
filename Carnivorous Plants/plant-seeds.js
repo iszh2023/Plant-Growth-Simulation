@@ -112,7 +112,7 @@ class PlantSeeds {
         model.userData.privateMaterials=[paper.material];
         this.camera.add(model);model.position.set(.37,-.60,-.95);model.rotation.set(.12,-.12,.025);
         this.heldSeeds={species,count,origin,bitingHamata,model,grains,heldAt:now};
-        this.message(bitingHamata?plantName+' · 2 seeds · 50% chance to sprout per seed.':
+        if(!restoring)this.message(bitingHamata?plantName+' · 2 seeds · 50% chance to sprout per seed.':
             plantName+' · '+count+' viable seeds · '+(origin==='harvested'?'sow on any safe ground or table; 2× base / 4× variegated before sale caps.':'complimentary: matching nursery table only; cannot leave nursery.'),now);
         return true;
     }
@@ -150,7 +150,7 @@ class PlantSeeds {
     validSurfaceHit(hit) {
         const object=hit.object;
         if(!object.isMesh||object.material?.transparent||!this.surfaceGeometry.has(object.geometry.type)||!hit.face)return false;
-        for(let node=object;node;node=node.parent)if(!node.visible||node.isCamera||node.userData.remotePlayerId||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return false;
+        for(let node=object;node;node=node.parent)if(!node.visible||node.isCamera||node.userData.remotePlayerId||node.userData.roomItemPreview||node.userData.growthSpecies||node.userData.pottedPlant||node.name==='Nursery cloning laboratory')return false;
         const normal=hit.face.normal.clone();
         if(object.isInstancedMesh&&hit.instanceId!==undefined){
             const transform=new THREE.Matrix4();object.getMatrixAt(hit.instanceId,transform);
@@ -202,6 +202,14 @@ class PlantSeeds {
         return !this.blockers(below).some(box=>box.containsPoint(probe))&&this.clearLine(point,below);
     }
 
+    makeSeedMarker(species) {
+        const marker=new THREE.Group();marker.name='sown-'+species+'-seed';
+        const mound=this.garden.mesh(new THREE.SphereGeometry(.16,10,5),this.garden.materials.soil,marker);
+        mound.scale.y=.16;
+        this.garden.mesh(new THREE.SphereGeometry(.018,6,4),this.seedMaterial,marker,0,.025,0);
+        return marker;
+    }
+
     scatter(below,now=performance.now()) {
         if(!this.heldSeeds)return false;
         const tray=this.heldSeeds,unrestricted=tray.origin==='harvested',layer=this.layer(below);
@@ -229,16 +237,14 @@ class PlantSeeds {
         const species=this.heldSeeds.species;
         const parent=layer==='ocean'?window.activeNurseryGame.ocean.root:this.scene;
         for(const point of sites) {
-            const marker=new THREE.Group();marker.name='sown-'+species+'-seed';marker.position.copy(point);
-            const mound=this.garden.mesh(new THREE.SphereGeometry(0.16,10,5),this.garden.materials.soil,marker);
-            mound.scale.y=0.16;
-            this.garden.mesh(new THREE.SphereGeometry(0.018,6,4),this.seedMaterial,marker,0,0.025,0);
+            const marker=this.makeSeedMarker(species);marker.position.copy(point);
             parent.add(marker);
             const tableSlot=bench?.slots[sites.indexOf(point)];
             if(tableSlot)tableSlot.occupant=marker;
             this.sownSeeds.push({species,point,marker,below:layer!=='surface',layer,origin:tray.origin,
                 bitingHamata:tray.bitingHamata,germinates:!tray.bitingHamata||this.germinationRandom()<.5,
                 variegated:unrestricted&&!tray.bitingHamata&&this.traitRandom()<.25,tableSlot,sproutAt:now+this.sproutDelay});
+            this.market.city?.neighborhood?.menus.multiplayer?.items.track({kind:'seed-marker',species,model:marker},layer);
         }
         const flying=new THREE.InstancedMesh(this.flyingSeedGeometry,this.seedMaterial,tray.bitingHamata?tray.count:24);flying.name='scattered-seeds-in-flight';parent.add(flying);
         this.scatterAnimations.push({model:this.heldSeeds.model,flying,origin:this.camera.localToWorld(new THREE.Vector3(.37,-.42,-.95)),
@@ -306,14 +312,12 @@ class PlantSeeds {
 
     grabMature(below,falling) {
         if(falling||this.market.held||this.bugs.heldBug||this.heldSeeds)return false;
-        const plant=this.maturePlant(below);if(!plant||!this.market.takeGrownPlant(plant))return false;
-        this.planted=this.planted.filter(entry=>entry.plant!==plant);return true;
+        const plant=this.maturePlant(below);return Boolean(plant&&this.market.takeGrownPlant(plant));
     }
 
     grabGrowingPlant(below,falling) {
         if(falling||this.market.held||this.bugs.heldBug||this.heldSeeds)return false;
-        const plant=this.maturePlant(below,false);if(!plant||!this.market.takeGrownPlant(plant))return false;
-        this.planted=this.planted.filter(entry=>entry.plant!==plant);return true;
+        const plant=this.maturePlant(below,false);return Boolean(plant&&this.market.takeGrownPlant(plant));
     }
 
     update(below,falling,now=performance.now()) {
@@ -354,7 +358,9 @@ class PlantSeeds {
             if(seed.bitingHamata){this.garden.biting.transform(plant);bitingSprouts++;}
             else plant.userData.seedVigor=this.vigorRandom()<.5?1.5:1;
             if(seed.tableSlot){plant.userData.tableSlot=seed.tableSlot;seed.tableSlot.occupant=plant;}
-            this.planted.push({plant,below:seed.below,layer:seed.layer});this.dispose(seed.marker);
+            this.planted.push({plant,below:seed.below,layer:seed.layer});
+            this.market.city?.neighborhood?.menus.multiplayer?.items.sprout(seed,plant);
+            this.dispose(seed.marker);
             if(!seed.bitingHamata)this.message((plant.userData.variegated?'VARIEGATED! 4× value · ':'')+'A tiny '+this.garden.varieties.labels[seed.species]+' has sprouted.',now);
             return false;
         });
