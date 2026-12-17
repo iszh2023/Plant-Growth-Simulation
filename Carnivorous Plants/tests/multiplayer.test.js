@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { test } = require('node:test');
 const { io: client } = require('socket.io-client');
+const { dateCode } = require('../city-admin-code');
 const { createGameServer } = require('../server');
 
 const request = (socket, event, ...args) => socket.timeout(2000).emitWithAck(event, ...args);
@@ -166,6 +167,11 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     const badge=receive(guest,'player:badge');
     assert.equal(await request(host,'room:admin-enable'),true);
     assert.deepEqual(await badge,{id:host.id,admin:true});
+    assert.equal(await request(guest,'room:admin-login','000000'),false);
+    const guestBadge=receive(host,'player:badge');
+    assert.equal(await request(guest,'room:admin-login',dateCode()),true);
+    assert.deepEqual(await guestBadge,{id:guest.id,admin:true});
+    assert.equal(await request(guest,'room:admin-control',host.id),false);
     assert.equal(await request(guest,'room:admin-remove',host.id),false);
 
     const hostState=receive(guest,'player:update'),guestState=receive(host,'player:update');
@@ -219,8 +225,18 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.ok(bump.selfDamage>1);
     assert.equal(bump.glass,true);
 
-    const removed=receive(guest,'room:removed');
-    assert.equal(await request(host,'room:admin-remove',guest.id),true);
+    const guestLeft=receive(host,'player:left');
+    const guestId=guest.id;
+    guest.disconnect();
+    assert.equal(await guestLeft,guestId);
+    const returning=await connect('test-room-guest-session-012345');
+    const returned=await request(returning,'room:join',{code:room.code,nickname:'Casey'});
+    assert.equal(returned.admin,true);
+    assert.equal(await request(returning,'room:admin-remove',host.id),false);
+
+    const removed=receive(returning,'room:removed');
+    assert.equal(await request(host,'room:admin-remove',returning.id),true);
     assert.equal(await removed,'Rowan');
-    assert.match((await request(guest,'room:join',{code:room.code,nickname:'Casey'})).error,/removed/);
+    assert.match((await request(returning,'room:join',{code:room.code,nickname:'Casey'})).error,/removed/);
+    assert.equal((await request(returning,'room:create',{nickname:'Casey'})).admin,false);
 });

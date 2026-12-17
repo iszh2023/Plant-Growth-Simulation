@@ -1,5 +1,7 @@
 'use strict';
 
+const CityAdminCode = require('./city-admin-code');
+
 const SPECIES = new Set(['dionaea','nepenthes','sarracenia','gaya','miranda','hamata','pinguicula','drosera','purpurea','cephalotus','darlingtonia','fern','monstera','palm','bromeliad']);
 const KINDS = new Set(['plant','seeds','bug','tray','tool','food','balloon','suitcase','bat']);
 const LAYERS = new Set(['surface','lower','ocean']);
@@ -72,15 +74,26 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
     let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0;
     let gifting = false;
 
+    function markAdmin(room, member) {
+        if (member.admin) return;
+        member.admin = true;
+        room.admins.add(socket.data.memberKey);
+        io.to(room.channel).emit('player:badge', { id: socket.id, admin: true });
+    }
+
     socket.on('room:admin-enable', callback => {
         if (typeof callback !== 'function') return;
         const room = current(), member = player();
         if (!room || room.hostId !== socket.id || !member) return callback(false);
-        if (member.admin) return callback(true);
-        member.admin = true;
-        room.admins.add(socket.data.memberKey);
-        io.to(room.channel).emit('player:badge', { id: socket.id, admin: true });
+        markAdmin(room, member);
         callback(true);
+    });
+
+    socket.on('room:admin-login', (code, callback) => {
+        const room = current(), member = player();
+        const valid = Boolean(room && member && CityAdminCode.accepts(code));
+        if (valid) markAdmin(room, member);
+        if (typeof callback === 'function') callback(valid);
     });
 
     socket.on('room:admin-control', (id, callback) => {

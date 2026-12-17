@@ -1,4 +1,4 @@
-// A local sandbox toggle for this single-player game. It changes gameplay on this device.
+// Sandbox controls change gameplay on this device. Rooms also remember successful logins.
 class CityAdmin {
     constructor(neighborhood) {
         this.n=neighborhood;this.city=neighborhood.city;this.market=this.city.market;
@@ -20,13 +20,12 @@ class CityAdmin {
         this.modal.querySelector('form').onsubmit=event=>{
             event.preventDefault();
             const code=this.modal.querySelector('input').value.trim();
-            if(code!=='3533'&&code!==CityAdmin.dateCode()){
+            if(!CityAdminCode.accepts(code)){
                 this.modal.querySelector('[role=status]').textContent='Incorrect code.';return;
             }
             this.enabled=true;this.toolbar.hidden=false;this.close(true);
-            const multiplayer=this.n.menus.multiplayer;
-            if(multiplayer?.room&&multiplayer.socket.id===multiplayer.hostId)
-                multiplayer.socket.emit('room:admin-enable',()=>{});
+            this.loginCode=code;
+            this.reportLogin();
             this.toolbar.querySelector('[aria-label="Wallet in coins"]').value=this.market.balanceCents/100;
             this.say('Select Drag objects to move cars or people.');
             this.city.notice('Admin mode','Free purchases and editing controls are active.');
@@ -89,11 +88,14 @@ class CityAdmin {
         },true);
     }
 
-    static dateCode(date=new Date()) {
-        const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric',day:'numeric',year:'2-digit'})
-            .formatToParts(date);
-        const value=type=>parts.find(part=>part.type===type).value;
-        return String(Number(value('month')))+String(Number(value('day')))+value('year');
+    static dateCode(date) {
+        return CityAdminCode.dateCode(date);
+    }
+
+    reportLogin() {
+        const multiplayer=this.n.menus.multiplayer;
+        if(this.enabled&&multiplayer?.room&&multiplayer.socket.connected)
+            multiplayer.socket.emit('room:admin-login',this.loginCode);
     }
 
     get open(){return !this.modal.hidden;}
@@ -117,6 +119,7 @@ class CityAdmin {
 
     disable() {
         this.setDragMode(null);this.enabled=false;this.toolbar.hidden=true;
+        this.loginCode=null;
     }
 
     setTime(seconds) {

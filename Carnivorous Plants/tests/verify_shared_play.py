@@ -7,6 +7,12 @@ from playwright.sync_api import sync_playwright
 URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:3000").rstrip("/") + "/"
 INIT = """
 let locked = null;
+const fillText = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+    if (this.canvas.width === 384 && this.canvas.height === 72)
+        this.canvas.nameplate = {text, color: this.fillStyle};
+    return fillText.call(this, text, ...args);
+};
 Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
 Element.prototype.requestPointerLock = function () {
     locked = this;
@@ -219,8 +225,18 @@ with sync_playwright() as playwright:
     host.keyboard.press("j")
     host.get_by_role("button", name="Release player").click()
     friend.wait_for_function("!activeNurseryGame.multiplayer.play.controlledBy")
+    nameplate = "[...activeNurseryGame.multiplayer.peers.values()][0].label.material.map.image.nameplate"
+    assert host.evaluate(nameplate) == {"text": "Casey", "color": "#f8f1dd"}
+    assert friend.evaluate(nameplate) == {"text": "Rowan · Admin", "color": "#ff7777"}
+    friend.locator("#game-admin-btn").click()
+    friend.get_by_label("Type code here").fill(friend.evaluate("CityAdmin.dateCode()"))
+    friend.get_by_role("button", name="Unlock", exact=True).click()
+    host.wait_for_function(nameplate + ".text === 'Casey · Admin'")
+    assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
+    friend.get_by_role("button", name="Turn off", exact=True).click()
+    assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
     host.get_by_role("button", name="Remove Casey").click()
     friend.wait_for_function("!activeNurseryGame.multiplayer.room")
     assert not errors,errors
-    print("PASS red admin badge, spectating, remote control, release and removal", flush=True)
+    print("PASS red admin names persist after exit from admin mode, and room moderation works", flush=True)
     browser.close()

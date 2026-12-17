@@ -229,8 +229,7 @@ class CityMultiplayer {
             this.room = result.room;
             this.hostId = result.hostId;
             this.admin = result.admin;
-            if(this.hostId===this.socket.id && this.game.city.admin.enabled)
-                this.socket.emit('room:admin-enable',()=>{});
+            if (!this.admin) this.game.city.admin.reportLogin();
             for (const effect of result.impacts || []) this.play.addImpact(effect);
             this.joined = { code: this.room.code, nickname };
             this.since = performance.now() - result.age;

@@ -15,7 +15,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=shared-play-1" defer></script>\n    <script src="/multiplayer.js?v=shared-play-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=shared-play-1" defer></script>\n    <script src="/multiplayer.js?v=room-badges-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
