@@ -2040,5 +2040,13 @@ body:not(.game-active) {
 .room-play-hud [data-room-control] {position:absolute;left:50%;top:62px;transform:translateX(-50%);text-align:center;margin:0;padding:8px 14px;background:#402025ef;border-radius:7px;}
 .room-play-hud [data-room-control].is-spectating {inset:0;transform:none;padding-top:59px;pointer-events:auto;background:linear-gradient(#27151de0,transparent 19%);}
 .room-play-hud [hidden] {display:none;}
+.room-player-stats form,.room-player-stats fieldset {display:grid;gap:12px;}
+.room-player-stats form {margin-top:14px;}
+.room-player-stats fieldset {min-width:0;margin:0;padding:0;border:0;}
+.room-player-stats button {justify-self:start;}
+.room-player-stats [role=status]:empty {display:none;}
+.room-stat-range {display:grid;grid-template-columns:1fr auto;gap:4px 12px;}
+.room-stat-range input {grid-column:1/-1;width:100%;margin:0;accent-color:#a5ceaa;}
+.room-stat-range output {font-variant-numeric:tabular-nums;}
 .city-multiplayer-panel [data-room-admin] .multiplayer-inline {margin-top:6px;flex-wrap:wrap;}
 .city-multiplayer-panel [data-room-admin] .multiplayer-inline span {margin-right:auto;}

@@ -35,6 +35,8 @@ class CityAdmin {
             '<button type="button" data-admin="player" aria-pressed="false">Move player</button><button type="button" data-admin="gate">Open gates</button>'+
             '<button type="button" data-admin="control">Control player</button>'+
             '<button type="button" data-admin="remove" hidden>Remove player</button>'+
+            '<button type="button" data-admin="restore-health">Restore health</button>'+
+            '<button type="button" data-admin="restore-hunger">Restore hunger</button>'+
             '<form class="admin-clock"><label for="admin-time">World time</label>'+
             '<input id="admin-time" type="text" maxlength="5" placeholder="h:mm" required>'+
             '<select aria-label="AM or PM"><option>AM</option><option>PM</option></select><button type="submit">Set time</button></form>'+
@@ -56,10 +58,15 @@ class CityAdmin {
         showJump();
         field.onchange=()=>{
             const coins=Number(field.value);
-            if(Number.isFinite(coins)&&coins>=0){
-                this.market.balanceCents=Math.round(Math.min(coins,999999)*100);this.market.updateWallet();
-                window.activeNurseryGame?.persistence?.save();
-            }
+            if(Number.isFinite(coins)&&coins>=0)this.applyPlayerStats({wallet:Math.round(Math.min(coins,999999)*100)});
+        };
+        this.toolbar.querySelector('[data-admin=restore-health]').onclick=()=>{
+            this.applyPlayerStats({health:this.playerStats().healthLimit});
+            this.say('Health restored.');
+        };
+        this.toolbar.querySelector('[data-admin=restore-hunger]').onclick=()=>{
+            this.applyPlayerStats({hunger:1});
+            this.say('Hunger restored.');
         };
         this.toolbar.querySelector('[data-admin=drag]').onclick=()=>this.toggleDrag();
         this.toolbar.querySelector('[data-admin=player]').onclick=()=>{
@@ -119,6 +126,28 @@ class CityAdmin {
         return .6*Math.sqrt(1.5*height)*(1+Math.max(0,height-1)*.021);
     }
     say(text){this.toolbar.querySelector('[role=status]').textContent=text;}
+
+    playerStats() {
+        const airport=this.n.airport;
+        return {health:airport.health,healthLimit:airport.currentTier()==='first'?150:100,
+            hunger:this.n.food.remaining,wallet:this.market.balanceCents};
+    }
+
+    applyPlayerStats({health,hunger,wallet}) {
+        if(health!==undefined){
+            this.n.airport.health=health;
+            this.n.airport.adjustHealth(0);
+        }
+        if(hunger!==undefined){
+            this.n.food.remaining=hunger;
+            this.n.food.render();
+        }
+        if(wallet!==undefined){
+            this.market.balanceCents=wallet;
+            this.market.updateWallet();
+        }
+        window.activeNurseryGame?.persistence?.save();
+    }
 
     show() {
         this.n.menus.closeOtherPanels();this.n.menus.closeTravel(false);this.n.stopMovement();this.n.controls.unlock();

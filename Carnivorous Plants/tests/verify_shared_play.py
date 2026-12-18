@@ -400,6 +400,14 @@ with sync_playwright() as playwright:
     host.locator("#game-admin-btn").click()
     host.get_by_label("Type code here").fill(host.evaluate("CityAdmin.dateCode()"))
     host.get_by_role("button", name="Unlock", exact=True).click()
+    host.evaluate("activeNurseryGame.city.admin.applyPlayerStats({health:32,hunger:.25})")
+    toolbar = host.locator(".admin-toolbar")
+    toolbar.get_by_role("button", name="Restore health", exact=True).click()
+    toolbar.get_by_role("button", name="Restore hunger", exact=True).click()
+    assert host.evaluate("""() => {
+        const {health,hunger}=activeNurseryGame.city.admin.playerStats();
+        return health===100 && hunger>.99;
+    }""")
     host.locator(".admin-toolbar").get_by_role("button", name="Control player", exact=True).click()
     host.get_by_label("Player to control").select_option(label="Casey")
     host.get_by_role("dialog", name="Multiplayer").get_by_role("button", name="Control player", exact=True).click()
@@ -429,11 +437,41 @@ with sync_playwright() as playwright:
     }""")
     friend.wait_for_function("activeNurseryGame.camera.getWorldDirection(new THREE.Vector3()).y < -.2")
     host.wait_for_function("lastRenderedCamera.getWorldDirection(new THREE.Vector3()).y < -.2")
-    host.keyboard.press("x")
+    friend.evaluate("activeNurseryGame.city.admin.applyPlayerStats({health:82,hunger:.64,wallet:4567})")
+    host_wallet = host.evaluate("activeNurseryGame.market.balanceCents")
+    host.keyboard.press("w")
+    stats = host.get_by_role("dialog", name="Player stats for Casey")
+    health = stats.get_by_role("slider", name="Health")
+    hunger = stats.get_by_role("slider", name="Hunger")
+    wallet = stats.get_by_role("spinbutton", name="Wallet in coins")
+    expect(health).to_have_value("82")
+    expect(hunger).to_have_value("64")
+    expect(wallet).to_have_value("45.67")
+    health.fill("37")
+    hunger.fill("0")
+    wallet.fill("-1")
+    stats.get_by_role("button", name="Apply changes").click()
+    assert wallet.evaluate("(input) => !input.validity.valid")
+    assert friend.evaluate("activeNurseryGame.market.balanceCents") == 4567
+    wallet.fill("")
+    wallet.press_sequentially("125.50")
+    stats.get_by_role("button", name="Apply changes").click()
+    stats.get_by_text("Player stats updated.", exact=True).wait_for()
+    friend.wait_for_function("""() => {
+        const {health,hunger,wallet}=activeNurseryGame.city.admin.playerStats();
+        return health===37 && hunger===0 && wallet===12550;
+    }""")
+    assert host.evaluate("activeNurseryGame.market.balanceCents") == host_wallet
+    stats.get_by_role("button", name="Resume control").click()
+    expect(stats).not_to_be_visible()
+    host.keyboard.press("w")
+    expect(stats).to_be_visible()
+    host.keyboard.press("Escape")
+    expect(stats).not_to_be_visible()
     friend.wait_for_function("!activeNurseryGame.multiplayer.play.controlledBy")
     host.wait_for_function("!activeNurseryGame.multiplayer.play.controlling && lastRenderedCamera===activeNurseryGame.camera")
     assert abs(host.evaluate("activeNurseryGame.camera.position.z")-5)<.15
-    print("PASS player picker, live first-person view, movement, mouse look, normal actions, and X returns to your own view", flush=True)
+    print("PASS live control, personal restore buttons, remote stats, negative-wallet validation, and Escape to return", flush=True)
 
     nameplate = "[...activeNurseryGame.multiplayer.peers.values()][0].label.material.map.image.nameplate"
     assert host.evaluate(nameplate) == {"text": "Casey", "color": "#f8f1dd"}

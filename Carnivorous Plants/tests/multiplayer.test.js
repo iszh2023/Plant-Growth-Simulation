@@ -216,9 +216,21 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal(receivedGift.item.meals,8);
     assert.equal(receivedGift.nickname,'Rowan');
 
+    const statsRequest=(socket,target,changes=null)=>request(socket,'room:admin-player-stats',{target,changes});
+    const stats={health:80,healthLimit:100,hunger:.6,wallet:9500};
+    guest.on('room:player-stats',(changes,ack)=>{Object.assign(stats,changes);ack(stats);});
+    assert.equal(await statsRequest(host,guest.id),null);
     const control=receive(guest,'room:control');
     assert.equal(await request(host,'room:admin-control',guest.id),true);
     assert.equal((await control).nickname,'Rowan');
+    assert.deepEqual(await statsRequest(host,guest.id),stats);
+    assert.equal(await statsRequest(later,guest.id,{wallet:0}),null);
+    assert.equal(await statsRequest(host,later.id,{wallet:0}),null);
+    assert.equal(await statsRequest(host,guest.id,{wallet:-1}),null);
+    assert.equal(await statsRequest(host,guest.id,{health:151,hunger:2}),null);
+    assert.equal(stats.wallet,9500);
+    assert.deepEqual(await statsRequest(host,guest.id,{health:35,hunger:0,wallet:4567}),
+        {health:35,healthLimit:100,hunger:0,wallet:4567});
     const input=receive(guest,'room:input');
     host.emit('room:admin-input',{yaw:.3,pitch:.15});
     assert.deepEqual(await input,{yaw:.3,pitch:.15});
@@ -231,6 +243,7 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal(await request(guest,'room:admin-reject'),true);
     assert.equal(await released,null);
     assert.equal(await rejected,null);
+    assert.equal(await statsRequest(host,guest.id,{wallet:0}),null);
     assert.equal(await request(host,'room:admin-control',guest.id),true);
     const exited=receive(guest,'room:control');
     assert.equal(await request(host,'room:admin-control',null),true);

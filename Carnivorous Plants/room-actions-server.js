@@ -8,8 +8,17 @@ const WorldClock = require('./world-clock');
 const SPECIES = new Set(['dionaea','nepenthes','sarracenia','gaya','miranda','hamata','pinguicula','drosera','purpurea','cephalotus','darlingtonia','fern','monstera','palm','bromeliad']);
 const KINDS = new Set(['plant','seeds','bug','tray','tool','food','balloon','suitcase','bat']);
 const LAYERS = new Set(['surface','lower','ocean']);
+const STAT_LIMITS = { health: 150, hunger: 1, wallet: Number.MAX_SAFE_INTEGER };
 const clamp = (value, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
 const distance = (a, b) => a && b ? Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]) : Infinity;
+
+function validPlayerStats(stats) {
+    if (!stats || typeof stats !== 'object') return false;
+    const entries = Object.entries(stats);
+    return entries.length > 0 && entries.every(([key, value]) => Object.hasOwn(STAT_LIMITS, key) &&
+        Number.isFinite(value) && value >= 0 && value <= STAT_LIMITS[key] &&
+        (key !== 'wallet' || Number.isSafeInteger(value)));
+}
 
 function item(value) {
     if (!KINDS.has(value?.kind)) return null;
@@ -80,6 +89,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
     let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0;
     let keyWindow = 0, keyCount = 0;
     let gifting = false;
+    let statsPending = false;
 
     function markAdmin(room, member) {
         if (member.admin) return;
@@ -140,6 +150,22 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
         if (now - keyWindow >= 1000) { keyWindow = now; keyCount = 0; }
         if (++keyCount > 80 && value.down) return;
         io.to(room.controlled).emit('room:key', { code: value.code, down: value.down, shift: value.shift === true });
+    });
+
+    socket.on('room:admin-player-stats', (value, callback) => {
+        if (typeof callback !== 'function') return;
+        const room = current(), id = value?.target, changes = value?.changes;
+        const peer = admin() && target(id) && room.controlled === id && io.sockets.sockets.get(id);
+        if (!peer || statsPending || (changes !== null && !validPlayerStats(changes))) return callback(null);
+        statsPending = true;
+        peer.timeout(2000).emit('room:player-stats', changes, (error, stats) => {
+            statsPending = false;
+            if (error || current() !== room || !admin() || room.controlled !== id) return callback(null);
+            const { health, healthLimit, hunger, wallet } = stats ?? {};
+            if (!validPlayerStats({ health, hunger, wallet }) || ![100, 150].includes(healthLimit) || health > healthLimit)
+                return callback(null);
+            callback({ health, healthLimit, hunger, wallet });
+        });
     });
 
     socket.on('room:admin-time', (minutes, callback) => {

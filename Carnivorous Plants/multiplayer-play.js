@@ -5,6 +5,7 @@ class CityMultiplayerPlay {
         this.n = this.game.city.neighborhood;
         this.socket = multiplayer.socket;
         this.keys = new Set();
+        this.forwardTimer = null;
         this.look = new THREE.Vector2();
         this.gifts = new Set();
         this.impacts = [];
@@ -31,6 +32,7 @@ class CityMultiplayerPlay {
         this.chatInput = hud.querySelector('input');
         this.controlBanner = hud.querySelector('[data-room-control]');
         this.adminPanel = this.mp.dialog.querySelector('[data-room-admin]');
+        this.makeStatsUI();
         this.chatForm.onsubmit = event => {
             event.preventDefault();
             const message = this.chatInput.value.trim();
@@ -44,7 +46,8 @@ class CityMultiplayerPlay {
         };
         window.addEventListener('keydown', event => this.keyDown(event), true);
         window.addEventListener('keyup', event => {
-            if (this.replayingKey || !this.controlsPlayer) return;
+            if (this.replayingKey || !this.controlsPlayer || this.statsDialog.open) return;
+            if (this.controlling && event.code === 'KeyW' && this.forwardTimer !== null) this.showPlayerStats();
             if (this.controlling && this.keys.delete(event.code)) this.sendKey(event.code, false);
             event.stopImmediatePropagation();
         }, true);
@@ -55,21 +58,130 @@ class CityMultiplayerPlay {
             this.look.y -= (event.movementY || 0) * .002;
         }, true);
         window.addEventListener('blur', () => this.releaseKeys());
-        this.mp.controls.addEventListener('unlock', () => this.releaseKeys());
+        this.mp.controls.addEventListener('unlock', () => {
+            this.releaseKeys();
+            if (this.controlling && !this.statsDialog.open) this.requestControl(null);
+        });
+    }
+
+    makeStatsUI() {
+        const dialog = this.statsDialog = document.createElement('dialog');
+        dialog.className = 'city-multiplayer-panel room-player-stats';
+        dialog.setAttribute('aria-labelledby', 'room-player-stats-title');
+        dialog.innerHTML = `
+            <h2 id="room-player-stats-title">Player stats</h2>
+            <form>
+                <fieldset>
+                    <div class="room-stat-range">
+                        <label for="room-player-health">Health</label><output for="room-player-health"></output>
+                        <input id="room-player-health" name="health" type="range" min="0" max="100" step="1">
+                    </div>
+                    <div class="room-stat-range">
+                        <label for="room-player-hunger">Hunger</label><output for="room-player-hunger"></output>
+                        <input id="room-player-hunger" name="hunger" type="range" min="0" max="100" step="1">
+                    </div>
+                    <label>Wallet in coins <input name="wallet" type="number" min="0" step=".01" required></label>
+                    <button type="submit">Apply changes</button>
+                </fieldset>
+                <p role="status"></p>
+                <button type="button" data-resume>Resume control</button>
+            </form>`;
+        this.display.append(dialog);
+        const form = dialog.querySelector('form');
+        this.statsFields = form.querySelector('fieldset');
+        this.statsStatus = form.querySelector('[role=status]');
+        const [health, hunger, wallet] = form.querySelectorAll('input');
+        this.statsInputs = { health, hunger, wallet };
+        for (const slider of [health, hunger]) {
+            slider.oninput = () => {
+                const value = slider.value + '%';
+                slider.parentElement.querySelector('output').value = value;
+                slider.setAttribute('aria-valuetext', value);
+            };
+        }
+        form.onsubmit = event => {
+            event.preventDefault();
+            const current = { health: health.valueAsNumber, hunger: hunger.valueAsNumber / 100,
+                wallet: Math.round(wallet.valueAsNumber * 100) };
+            if (!Number.isSafeInteger(current.wallet) || current.wallet < 0) {
+                this.statsStatus.textContent = 'Enter a valid coin amount.';
+                return;
+            }
+            const changes = Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== this.statsSnapshot[key]));
+            if (Object.keys(changes).length) this.requestPlayerStats(changes);
+            else this.statsStatus.textContent = 'No changes to apply.';
+        };
+        form.querySelector('[data-resume]').onclick = () => this.closePlayerStats(true);
+        dialog.addEventListener('keydown', event => event.stopPropagation());
+        dialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            this.requestControl(null);
+        });
+    }
+
+    showPlayerStats() {
+        this.releaseKeys();
+        this.statsDialog.querySelector('h2').textContent = 'Player stats for ' + this.controlling.nickname;
+        this.statsFields.disabled = true;
+        this.statsDialog.showModal();
+        this.mp.controls.unlock();
+        this.requestPlayerStats(null);
+    }
+
+    closePlayerStats(relock = false) {
+        this.statsRequest = this.statsSnapshot = null;
+        if (!this.statsDialog.open) return;
+        this.statsDialog.close();
+        if (relock && this.controlling) this.mp.controls.lock();
+    }
+
+    requestPlayerStats(changes) {
+        const request = this.statsRequest = { target: this.controlling.id, changes };
+        this.statsFields.disabled = true;
+        this.statsStatus.textContent = changes ? 'Applying changes…' : 'Loading player stats…';
+        this.socket.timeout(3000).emit('room:admin-player-stats', request, (error, stats) => {
+            if (request !== this.statsRequest) return;
+            if (error || !stats) {
+                this.statsFields.disabled = !this.statsSnapshot;
+                this.statsStatus.textContent = changes ? 'Could not apply the changes.' :
+                    'Could not load player stats. Resume control and try again.';
+                return;
+            }
+            const { health, hunger, wallet } = this.statsInputs;
+            const percent = Math.round(stats.hunger * 100);
+            health.max = stats.healthLimit;
+            health.value = Math.round(stats.health);
+            hunger.value = percent;
+            wallet.value = (stats.wallet / 100).toFixed(2);
+            health.oninput();
+            hunger.oninput();
+            this.statsSnapshot = { health: health.valueAsNumber, hunger: percent / 100, wallet: stats.wallet };
+            this.statsStatus.textContent = changes ? 'Player stats updated.' : '';
+            this.statsFields.disabled = false;
+        });
     }
 
     keyDown(event) {
         if (this.replayingKey) return;
         if (this.controlsPlayer) {
+            if (this.statsDialog.open && event.code !== 'Escape' && event.code !== 'KeyX') return;
             event.preventDefault();
             event.stopImmediatePropagation();
-            if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (this.exitingControl || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
             if (this.controlledBy) {
                 if (event.code === 'KeyY' && this.mp.admin) this.socket.emit('room:admin-reject', () => {});
                 return;
             }
-            if (event.code === 'KeyX') this.requestControl(null);
-            else if (RoomControlKeys.has(event.code) && !this.keys.has(event.code)) {
+            if (event.code === 'KeyX' || event.code === 'Escape') this.requestControl(null);
+            else if (event.code === 'KeyW') {
+                if (this.keys.has('KeyW') || this.forwardTimer !== null) return;
+                const shift = event.shiftKey;
+                this.forwardTimer = setTimeout(() => {
+                    this.forwardTimer = null;
+                    this.keys.add('KeyW');
+                    this.sendKey('KeyW', true, shift);
+                }, 180);
+            } else if (RoomControlKeys.has(event.code) && !this.keys.has(event.code)) {
                 this.keys.add(event.code);
                 this.sendKey(event.code, true, event.shiftKey);
             }
@@ -100,6 +212,8 @@ class CityMultiplayerPlay {
     }
 
     releaseKeys() {
+        clearTimeout(this.forwardTimer);
+        this.forwardTimer = null;
         if (this.controlling && this.socket.connected) for (const code of this.keys) this.sendKey(code, false);
         this.keys.clear();
         this.look.set(0, 0);
@@ -144,6 +258,7 @@ class CityMultiplayerPlay {
             this.updateControlBanner();
         });
         this.socket.on('room:controlling', peer => {
+            this.closePlayerStats();
             this.controlling = peer;
             this.releaseKeys();
             this.spectator = peer ? this.game.camera.clone(false) : null;
@@ -157,6 +272,11 @@ class CityMultiplayerPlay {
                 this.mp.close(false);
                 this.mp.controls.lock();
             }
+        });
+        this.socket.on('room:player-stats', (changes, answer) => {
+            if (!this.controlledBy) return answer(null);
+            if (changes) this.n.admin.applyPlayerStats(changes);
+            answer(this.n.admin.playerStats());
         });
         this.socket.on('room:input', ({yaw,pitch}) => {
             if (!this.controlledBy || this.game.paused || this.game.menus.blocking) return;
@@ -177,6 +297,7 @@ class CityMultiplayerPlay {
 
     clearRoom() {
         this.close();
+        this.closePlayerStats();
         if (this.controlsPlayer) this.mp.stopMovement();
         this.controlledBy = this.controlling = this.spectator = null;
         this.releaseKeys();
@@ -191,11 +312,17 @@ class CityMultiplayerPlay {
         this.controlBanner.classList.toggle('is-spectating', Boolean(this.controlledBy));
         this.controlBanner.textContent = this.controlledBy ?
             'admin: ' + this.controlledBy.nickname + ' is controlling you. loser! lol 😝' :
-            this.controlling ? 'Controlling ' + this.controlling.nickname + ' · X to return to your view' : '';
+            this.controlling ? 'Controlling ' + this.controlling.nickname + ' · Tap W to edit stats · Esc or X to return' : '';
     }
 
     requestControl(id) {
+        if (id === null && (!this.controlling || this.exitingControl)) return;
+        if (id === null) {
+            this.exitingControl = true;
+            this.releaseKeys();
+        }
         this.socket.timeout(3000).emit('room:admin-control', id, (error, allowed) => {
+            if (id === null) this.exitingControl = false;
             if (error || !allowed) {
                 const text = id === null ? 'Could not release the player.' : 'That player is unavailable.';
                 this.mp.status.textContent = text;

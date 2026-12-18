@@ -202,8 +202,7 @@ class CityFood {
     }
     restore(state){
         if(!state)return;
-        const remaining=THREE.MathUtils.clamp(state.remaining??1,0,1);
-        this.remaining=remaining===0?1:remaining;
+        this.remaining=THREE.MathUtils.clamp(state.remaining??1,0,1);
         this.setBalloon(state.balloon??null);
         if(state.held)this.hold(this.makeItem(state.held));
         this.render();
