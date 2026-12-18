@@ -1606,32 +1606,63 @@ body:not(.game-active) {
 #main-menu {
     min-height: 100svh;
     color: #eee9d9;
-    background: #142624;
+    background: linear-gradient(150deg, #23362c, #101f1a 68%);
     font-family: system-ui, sans-serif;
 }
-.city-menu {max-width: 1500px; margin: auto; padding: clamp(16px, 3vw, 40px);}
+.city-menu {max-width: 1500px; margin: auto; padding: clamp(12px, 3.3vw, 46px);}
 .city-hero {
-    min-height: clamp(405px, 54vw, 660px);
-    display: flex;
-    align-items: center;
-    padding: clamp(28px, 7vw, 112px);
-    border: 1px solid #6b7870;
-    border-radius: 20px;
-    background-color: #304945;
-    background-image: linear-gradient(90deg, #101f20f5, #152a2bd9 33%, #1b302965 64%, #1b302888), url("images/city-life-cityscape.webp");
-    background-size: cover;
-    background-position: center, right center;
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr);
+    border: 1px solid #637569;
+    border-bottom: 0;
+    background: #1b3329;
 }
-.city-hero-copy {max-width: 490px;}
+.city-hero-copy {
+    display: grid;
+    align-content: center;
+    gap: clamp(16px, 2vw, 28px);
+    padding: clamp(20px, 4.2vw, 64px);
+    background: linear-gradient(155deg, #253e31, #172f27);
+}
+.city-hero-copy::before {
+    content: "";
+    width: 45px;
+    height: 3px;
+    background: #ebc17e;
+}
 .city-hero h1 {
     margin: 0;
-    font: 500 clamp(4.6rem, 10vw, 9.2rem)/.81 Georgia, serif;
-    letter-spacing: -.079em;
+    font: 500 clamp(3rem, 7vw, 7.2rem)/.86 Georgia, serif;
+    letter-spacing: -.072em;
     color: #fbf4e1;
-    text-wrap: nowrap;
 }
-.city-hero h1 em {font-weight: 400; color: #f2ca84;}
-.city-hero p {max-width: 365px; margin: 32px 0 29px; font-size: clamp(.96rem, 1.55vw, 1.15rem); line-height: 1.55; color: #e0e8dc;}
+.city-hero h1 em {display: block; font-weight: 400; color: #f2ca84;}
+.city-hero p {max-width: 335px; font-size: clamp(.95rem, 1.28vw, 1.08rem); line-height: 1.55; color: #e1e8da;}
+.city-hero-art {
+    position: relative;
+    min-height: clamp(330px, 32vw, 485px);
+    border-left: 1px solid #829581;
+    background: #4b6d61;
+}
+.city-hero-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 58%;
+}
+.city-hero-art::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    bottom: 13px;
+    width: 30px;
+    height: 30px;
+    border-right: 1px solid #faf1d8b3;
+    border-bottom: 1px solid #faf1d8b3;
+    pointer-events: none;
+}
 .city-primary {
     display: inline-flex;
     align-items: center;
@@ -1648,8 +1679,47 @@ body:not(.game-active) {
 }
 .city-primary span {font-size: 1.2em;}
 .city-primary:hover {background: #ffdfa2;}
-.city-collections {padding: 32px 4px 2px;}
-.city-collections-header {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;}
+.city-launch {
+    display: flex;
+    padding: 0 clamp(8px, 1.2vw, 18px);
+    border: 1px solid #c0ae8d;
+    background: #ebe1cb;
+    color: #29392d;
+}
+.city-action-group {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 17px clamp(9px, 1.35vw, 20px) 19px;
+}
+.city-action-group:not(:last-child) {border-right: 1px solid #c5b89e;}
+.city-action-group:not(:has(button:not([hidden]))) {display: none;}
+.city-private-actions {flex-grow: 1.45;}
+.city-action-group h2 {
+    margin: 0 0 9px;
+    color: #3b4c3b;
+    font: 750 .75rem/1.2 system-ui, sans-serif;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+.city-start-actions {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;}
+.city-start-actions button[hidden] {display: none;}
+.city-launch button {
+    justify-content: center;
+    min-height: 44px;
+    padding: 7px clamp(7px, 1.05vw, 14px);
+    border: 1px solid #8d987f;
+    border-radius: 12px;
+    background: #f8f2e4;
+    color: #29392d;
+    font: 650 clamp(.79rem, 1.05vw, .94rem)/1.24 system-ui, sans-serif;
+    cursor: pointer;
+}
+.city-launch .city-primary {background: #2d513e; color: #fff5e1; border-color: #2d513e;}
+.city-launch button:enabled:hover {background: #fff9ef; border-color: #3b563f;}
+.city-launch .city-primary:enabled:hover {background: #39634b;}
+.city-launch button:disabled {background: #e1dbc9; color: #60675a; cursor: default;}
+.city-collections {padding-top: clamp(23px, 3vw, 36px);}
+.city-collections-header {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;}
 .city-collections h2 {color: #fbf3df; margin: 0; font: 400 clamp(1.7rem, 4vw, 2.5rem) Georgia, serif;}
 .city-collections .save-controls {flex-wrap: wrap; justify-content: flex-start; gap: 8px;}
 .city-collections .save-controls button {
@@ -1663,21 +1733,30 @@ body:not(.game-active) {
 }
 .city-collections .save-controls button:enabled:hover {background: #39594e;}
 .city-collections .save-controls button:disabled {color: #b4bcb1; opacity: .64;}
-.city-collections .save-slots {grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;}
-.city-collections .save-slot {
-    background: #1d322e;
-    border: 1px solid #4c6258;
-    min-height: 108px;
-    box-shadow: none;
-    overflow-wrap: anywhere;
+.city-collections .save-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    min-height: 0;
+    margin: 0;
+    border: 1px solid #556b5d;
+    background: #556b5d;
 }
-.city-collections .save-slot.selected {background: #2e4b41; border-color: #efcb84;}
-.city-collections .save-slot:hover {border-color: #efcb84;}
-.city-collections .save-slot.empty {color: #c4d1c7; font-style: normal;}
+.city-collections .save-slot {
+    min-height: 92px;
+    background: #1d332b;
+    border: 0;
+    border-radius: 0;
+    overflow-wrap: anywhere;
+    transition: background-color .18s;
+}
+.city-collections .save-slot.selected {background: #2e4b41; box-shadow: inset 0 -2px #efcb84;}
+.city-collections .save-slot:hover {background: #29463a; transform: none;}
+.city-collections .save-slot.empty {justify-content: flex-start; color: #c4d1c7; font-size: .9rem; font-style: normal;}
 .city-collections .save-slot-name {color: #f2cb83;}
 .city-collections .save-slot-date,.city-collections .save-slot-stats,.city-collections .save-slot-plants {color: #cfdbcf;}
 .city-collections .save-slot-header {flex-wrap: wrap; gap: 5px; padding-right: 12px;}
 .city-menu button:focus-visible {outline: 2px solid #f5cc84; outline-offset: 3px;}
+.city-launch button:focus-visible {outline-color: #234736;}
 .city-interaction,.city-notice {
     position: absolute;
     left: 50%;
@@ -1699,22 +1778,32 @@ body:not(.game-active) {
 .city-interaction[hidden],.city-notice[hidden],.city-interaction progress[hidden] {display:none;}
 .city-interaction progress {display: block; margin: 8px auto 2px; width: min(100%, 216px); height: 10px; accent-color: #f1c471;}
 .plant-storage-panel .backpack-count {color: #f0c980; font-weight: 700;}
+@media(min-width: 681px) and (max-width: 1050px) {
+    .city-start-actions {grid-template-columns: 1fr;}
+}
 @media(max-width: 680px) {
-    .city-hero {align-items: end; min-height: 525px; background-image: linear-gradient(0deg,#101f20 6%,#152a2bca 48%,#152a2b42 85%),url("images/city-life-cityscape.webp");}
+    .city-hero {grid-template-columns: 1fr;}
+    .city-hero h1 {font-size: clamp(2.8rem, 9.8vw, 4.7rem); line-height: 1;}
+    .city-hero h1 em {display: inline;}
+    .city-hero-art {min-height: clamp(150px, 51vw, 290px); border-top: 1px solid #829581; border-left: 0;}
+    .city-hero-art img {object-position: center 67%;}
+    .city-launch {display: block; padding-inline: 13px;}
+    .city-action-group {padding: 12px 0;}
+    .city-action-group:not(:last-child) {border-right: 0; border-bottom: 1px solid #c5b89e;}
     .city-collections .save-slots {grid-template-columns: 1fr;}
-    .city-collections .save-slot {min-height: 66px;}
+    .city-collections .save-slot.empty {min-height: 56px; padding-block: 12px;}
 }
 .city-collections .save-slot:not(.empty) {padding: 0;}
 .city-collections .save-slot.empty {cursor: default;}
-.city-collections .save-slot.empty:hover {border-color: #4c6258; transform: none;}
+.city-collections .save-slot.empty:hover {background: #1d332b;}
 .city-collections .save-slot-select {
     display: block;
     width: 100%;
-    min-height: 108px;
+    min-height: 92px;
     padding: 16px 29px 16px 17px;
     text-align: left;
     border: 0;
-    border-radius: inherit;
+    border-radius: 10px;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1732,13 +1821,16 @@ body:not(.game-active) {
     background: #1d322e;
     color: #e9e8d8;
     border: 1px solid #77897a;
+    border-top: 3px solid #e0b979;
+    border-radius: 2px;
 }
 #new-game-dialog h2,#load-game-dialog h2 {
     color: #fbf3df;
     font: 400 2.25rem Georgia, serif;
 }
 #new-game-dialog label {color: #e9e8d8;}
-#new-game-dialog input,#new-game-dialog select {border-color: #6f8275; background:#edebde; color:#25332f;}
+#new-game-dialog input,#new-game-dialog select {border-color: #6f8275; border-radius: 3px; background:#edebde; color:#25332f;}
+#new-game-dialog button,#load-game-dialog button {border-radius: 10px;}
 #new-game-dialog .primary-btn {background: #f0cb83; color: #263127;}
 #new-game-dialog .secondary-btn,#load-game-dialog .secondary-btn {background: #354e46; color:#f1ecd9;}
 
@@ -1784,18 +1876,11 @@ body:not(.game-active) {
 .car-trunk-load:disabled {opacity:.48;cursor:default;}
 .car-trunk-modal .home-shop-status {margin-top:14px;}
 
-.city-start-actions {display:flex;flex-wrap:wrap;gap:10px;}
-.city-start-actions:not(.city-quick-actions) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
-.city-start-actions button[hidden] {display:none;}
-.city-start-actions button:disabled {opacity:.55;cursor:default;}
-.city-start-actions .city-primary {justify-content:center;}
-.city-quick-actions {margin-top:12px;}
-.city-quick-actions .city-start-home {padding:6px 10px;font-size:.84rem;}
-.city-start-home,.car-trunk-travel {
+.car-trunk-travel {
     padding:10px 16px;border:1px solid #92aa92;border-radius:7px;background:#203b36;color:#f2ebd8;
     font:700 .94rem system-ui,sans-serif;cursor:pointer;
 }
-.city-start-home:hover,.car-trunk-travel:hover {background:#344e41;}
+.car-trunk-travel:hover {background:#344e41;}
 .game-travel-btn {
     position:absolute;top:12px;right:58px;z-index:35;min-height:36px;padding:0 11px;
     border:1px solid #9bb7a5;border-radius:7px;background:#17312ee8;color:#f2efdd;
@@ -2016,6 +2101,9 @@ body:not(.game-active) {
 .city-server-form {margin-top:14px;}
 .city-server-form [hidden] {display:none;}
 .city-server-form button[type=submit] {justify-self:start;}
+#server-menu-dialog {margin: auto; border-top: 3px solid #e0b979; border-radius: 2px;}
+#server-menu-dialog button {border-radius: 10px;}
+#server-menu-dialog input:not([type=checkbox]) {border-radius: 3px;}
 .city-server-directory {
     margin-top:16px;padding-top:12px;border-top:1px solid #647c6f;
 }
@@ -2023,7 +2111,7 @@ body:not(.game-active) {
 #server-menu-dialog [data-directory-status]:empty {display:none;}
 .city-server-directory li {
     display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;
-    align-items:center;padding:10px;background:#1d3630;border:1px solid #536b5d;border-radius:8px;
+    align-items:center;padding:10px;background:#1d3630;border:1px solid #536b5d;border-radius:2px;
 }
 .city-server-directory li h3 {font:650 1rem system-ui,sans-serif;overflow-wrap:anywhere;}
 .city-server-directory li p {font-size:.85rem;color:#cbd9cf;}

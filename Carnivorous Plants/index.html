@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=player-stats-1">
+    <link rel="stylesheet" href="styles.css?v=city-home-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -74,20 +74,36 @@
         <main class="city-menu">
             <header class="city-hero">
                 <div class="city-hero-copy">
-                    <h1>City Life<br><em>Sim</em></h1>
+                    <h1>City Life <em>Sim</em></h1>
                     <p>Run a nursery beneath the city. Grow rare plants, trade with your neighbors, and explore the ocean under the lake.</p>
-                    <div class="city-start-actions">
-                        <button id="create-server-btn" class="city-primary" type="button" hidden>Create server</button>
-                        <button id="join-server-btn" class="city-start-home" type="button" hidden>Join server</button>
-                        <button class="city-start-home" onclick="showNewGameDialog()">Make private collection</button>
-                        <button id="load-btn" class="city-start-home" onclick="showLoadGameDialog()" disabled>Load private collection</button>
-                    </div>
-                    <div class="city-start-actions city-quick-actions">
-                        <button id="start-game-btn" class="city-start-home" onclick="startQuickGame()">Start game</button>
-                        <button class="city-start-home" onclick="startAtHome()">Start at Home</button>
-                    </div>
+                </div>
+                <div class="city-hero-art">
+                    <img src="images/city-life-cityscape.webp" width="1720" height="1000" alt="Aerial view of the city and its fenced greenhouses" fetchpriority="high">
                 </div>
             </header>
+            <nav class="city-launch" aria-label="Play options">
+                <section class="city-action-group" aria-labelledby="online-play-title">
+                    <h2 id="online-play-title">Online servers</h2>
+                    <div class="city-start-actions">
+                        <button id="create-server-btn" class="city-primary" type="button" hidden>Create server</button>
+                        <button id="join-server-btn" type="button" hidden>Join server</button>
+                    </div>
+                </section>
+                <section class="city-action-group city-private-actions" aria-labelledby="private-play-title">
+                    <h2 id="private-play-title">Private play</h2>
+                    <div class="city-start-actions">
+                        <button type="button" onclick="showNewGameDialog()">Make private collection</button>
+                        <button id="load-btn" type="button" onclick="showLoadGameDialog()" disabled>Load private collection</button>
+                    </div>
+                </section>
+                <section class="city-action-group" aria-labelledby="quick-play-title">
+                    <h2 id="quick-play-title">Quick play</h2>
+                    <div class="city-start-actions">
+                        <button id="start-game-btn" type="button" onclick="startQuickGame()">Start game</button>
+                        <button type="button" onclick="startAtHome()">Start at Home</button>
+                    </div>
+                </section>
+            </nav>
             <section class="city-collections" aria-labelledby="collections-title">
                 <div class="city-collections-header">
                     <h2 id="collections-title">Private collections</h2>
