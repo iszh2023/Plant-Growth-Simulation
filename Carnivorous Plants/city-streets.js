@@ -128,6 +128,15 @@ class CityStreets {
     }
 
     makePolice(){
+        const patrol=this.makePatrolCar();
+        const m=this.n.models,officer=this.n.residents.makePerson(114);
+        this.root.add(officer.root);officer.root.visible=false;
+        m.box(officer.head,m.paint(0x27394e),0,.105,.02,.21,.105,.201);
+        m.box(officer.head,m.paint(0x182333),0,.078,.13,.207,.023,.125);
+        return {...patrol,officer};
+    }
+
+    makePatrolCar(){
         const m=this.n.models,car=m.car('mustang',0x324760);
         this.root.add(car.root);car.root.visible=false;
         const white=m.paint(0xdfebeb);
@@ -138,11 +147,108 @@ class CityStreets {
             return m.box(car.shell,mat,i?.37:-.37,1.72,-.10,.38,.113,.25);
         });
         const bounce=new THREE.PointLight(0xff3555,0,12,1.7);bounce.position.y=1.55;car.root.add(bounce);
-        const officer=this.n.residents.makePerson(114);
-        this.root.add(officer.root);officer.root.visible=false;
-        m.box(officer.head,m.paint(0x27394e),0,.105,.02,.21,.105,.201);
-        m.box(officer.head,m.paint(0x182333),0,.078,.13,.207,.023,.125);
-        return {car,officer,lights,bounce};
+        return {car,lights,bounce};
+    }
+
+    flashPatrol({lights,bounce},now) {
+        const red=Math.floor(now/130)%2===0;
+        lights[0].visible=red;lights[1].visible=!red;
+        bounce.intensity=red?1.7:2.1;bounce.color.setHex(red?0xff3555:0x2c82ff);
+    }
+
+    reportGlassBreak() {
+        this.pursuit??={panes:0};
+        const panes=++this.pursuit.panes;
+        this.city.notice('Police pursuit',panes+' '+(panes===1?'window':'windows')+' broken · '+this.market.money(panes*1000)+' fine if caught.');
+        window.activeNurseryGame?.persistence?.queueSave();
+    }
+
+    patrolSpawn(target,region) {
+        const paths=new Map(this.n.traffic.cars.map(driver=>[driver.path,driver.length]));
+        const occupied=this.n.traffic.cars.filter(driver=>driver.car.root.visible).map(driver=>driver.car.root.position);
+        let spawn=null,best=Infinity;
+        for(const [path,length] of paths){
+            if(this.n.airport.region(path.getPoint(0))!==region)continue;
+            for(let along=0;along<length;along+=8){
+                const point=path.getPoint(along/length),distance=point.distanceTo(target);
+                const score=Math.abs(distance-22);
+                if(distance<13||score>=best||occupied.some(car=>car.distanceToSquared(point)<25))continue;
+                spawn=point;best=score;
+            }
+        }
+        return spawn;
+    }
+
+    patrolObstruction(from,target,boxes) {
+        const start=from.clone().setY(1),direction=target.clone().setY(1).sub(start),length=direction.length();
+        if(length<.01)return null;
+        const ray=new THREE.Ray(start,direction.divideScalar(length)),contact=new THREE.Vector3();
+        const margin=new THREE.Vector3(.9,0,.9),bounds=new THREE.Box3();
+        let nearest=length,obstacle=null;
+        for(const box of boxes){
+            bounds.min.copy(box.min).sub(margin);bounds.max.copy(box.max).add(margin);
+            if(!ray.intersectBox(bounds,contact))continue;
+            const distance=start.distanceTo(contact);
+            if(distance<nearest){nearest=distance;obstacle=box;}
+        }
+        return obstacle;
+    }
+
+    updatePursuit(layer,dt,now) {
+        const pursuit=this.pursuit,d=this.n.driving;
+        if(!pursuit){
+            if(this.pursuitPatrol&&now>=this.pursuitStoppedUntil)this.pursuitPatrol.car.root.visible=false;
+            return;
+        }
+        const driving=d.driving&&d.layer==='surface';
+        const target=driving?d.position:this.city.camera.position,region=this.n.airport.region(target);
+        if(layer!=='surface'||region==='cabin'){
+            if(this.pursuitPatrol)this.pursuitPatrol.car.root.visible=false;
+            pursuit.previousTarget=null;
+            return;
+        }
+        this.pursuitPatrol??=this.makePatrolCar();
+        const patrol=this.pursuitPatrol,p=patrol.car.root.position;
+        const destination=target.clone().setY(.04);
+        const last=pursuit.previousTarget;
+        pursuit.previousTarget=destination;
+        const distance=last?last.distanceTo(destination):0;
+        const playerSpeed=driving?Math.abs(d.speed):distance<8?distance/Math.max(dt,.001):0;
+        if(!patrol.car.root.visible||pursuit.region!==region||distance>=8||p.distanceToSquared(destination)>140*140){
+            const spawn=this.patrolSpawn(destination,region);
+            if(!spawn){patrol.car.root.visible=false;return;}
+            p.copy(spawn);patrol.car.root.visible=true;pursuit.region=region;
+        }
+        this.flashPatrol(patrol,now);
+        const minX=Math.min(p.x,destination.x)-5,maxX=Math.max(p.x,destination.x)+5;
+        const minZ=Math.min(p.z,destination.z)-5,maxZ=Math.max(p.z,destination.z)+5;
+        const garden=this.city.surface.garden;
+        const boxes=garden.colliders.filter(box=>box!==d.parkedBox&&!box.isEmpty()&&box.max.y>.28&&box.min.y<1.8&&
+            box.max.x>=minX&&box.min.x<=maxX&&box.max.z>=minZ&&box.min.z<=maxZ);
+        const obstacle=this.patrolObstruction(p,destination,boxes);
+        const catchDistance=driving?d.car.long*d.car.root.scale.x+1.75:2.45;
+        if(!obstacle&&target.y>-.45&&target.y<(driving?1:3.15)&&p.distanceToSquared(destination)<catchDistance**2){
+            const fine=Math.min(this.market.balanceCents,pursuit.panes*1000);
+            this.market.spend(fine,{fixed:true});
+            this.pursuit=null;this.pursuitStoppedUntil=now+1700;
+            patrol.bounce.intensity=0;
+            for(const light of patrol.lights)light.visible=true;
+            this.city.notice('Police',this.market.money(fine)+' fine for '+pursuit.panes+' '+(pursuit.panes===1?'broken window.':'broken windows.'));
+            window.activeNurseryGame?.persistence?.save();
+            return;
+        }
+        const turn=obstacle?this.city.residents.walkAroundCar(p,destination,obstacle.clone().expandByScalar(.65)).point:destination;
+        const travel=turn.clone().sub(p).setY(0);
+        const speed=Math.max(3.2,playerSpeed*1.25);
+        travel.clampLength(0,speed*dt);
+        const before=p.clone().setY(1.54),next=before.clone().add(travel);
+        WorldCollision.resolveMovement(before,next,boxes,garden.greenhouses,.95,1.5);
+        const dx=next.x-p.x,dz=next.z-p.z,moved=Math.hypot(dx,dz);
+        if(moved>.002){
+            patrol.car.root.rotation.y=Math.atan2(dx,dz);
+            p.set(next.x,.04,next.z);
+            this.n.models.roll(patrol.car,moved);
+        }
     }
 
     roadPlants(point){
@@ -187,7 +293,7 @@ class CityStreets {
     updateIncident(dt,now){
         const incident=this.incident;
         if(!incident)return;
-        const {point,road}=incident,{car,officer,lights,bounce}=this.police,rig=this.city.residents;
+        const {point,road}=incident,{car,officer,bounce}=this.police,rig=this.city.residents;
         incident.elapsed+=dt;
         if(!incident.driver&&incident.elapsed>12){
             const p=point.clone();if(road.vertical)p.z-=5;else p.x-=5;
@@ -215,9 +321,7 @@ class CityStreets {
         const stop=point.clone().addScaledVector(along,5).setY(.044);
         const origin=stop.clone().addScaledVector(along,42);
         car.root.visible=true;car.root.rotation.y=road.vertical?Math.PI:-Math.PI/2;
-        const flash=Math.floor(now/130)%2;
-        lights[0].visible=flash===0;lights[1].visible=flash===1;
-        bounce.intensity=flash===0?1.7:2.1;bounce.color.setHex(flash===0?0xff3555:0x2c82ff);
+        this.flashPatrol(this.police,now);
         car.root.position.copy(time<9?origin.lerp(stop,THREE.MathUtils.clamp((time-5.25)/3.75,0,1)):
             time<16?stop:stop.clone().addScaledVector(along,-(time-16)*8));
         officer.root.visible=time>=9&&time<16;
@@ -352,6 +456,7 @@ class CityStreets {
 
     update(layer,dt,now){
         this.root.visible=layer==='surface';
+        this.updatePursuit(layer,dt,now);
         if(layer!=='surface')return;
         this.updateHomes(dt,now);
         for(const house of this.n.buildings.houses){
@@ -382,6 +487,7 @@ class CityStreets {
     snapshot(save){
         const incident=this.incident;
         return {keys:[...this.keys],lost:[...this.lost],route:this.route,exhibits:[...this.exhibits],
+            wantedPanes:this.pursuit?.panes??0,
             incident:incident&&!incident.cleared?incident.point.toArray():null,
             thrownIncident:Boolean(incident?.thrown),
             houseReaction:this.houseReaction&&save?{
@@ -396,6 +502,7 @@ class CityStreets {
     restore(data,save){
         if(!data)return;
         this.keys=new Set(data.keys);this.lost=new Set(data.lost);this.exhibits=new Map(data.exhibits);this.route=data.route;
+        this.pursuit=Number.isSafeInteger(data.wantedPanes)&&data.wantedPanes>0?{panes:data.wantedPanes}:null;
         for(const drop of data.drops||[]){
             const house=this.n.buildings.houses.find(site=>site.door.id===drop.id);
             if(house)this.makeDrop(house,drop.type,new THREE.Vector3().fromArray(drop.at));

@@ -197,7 +197,9 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     const impact=receive(guest,'room:impact');
     const pane={kind:'glass',layer:'surface',origin:[0,2,0],hit:[0,2,2],direction:[0,0,1]};
     assert.equal(await request(host,'room:impact',pane),true);
-    assert.equal((await impact).kind,'glass');
+    const brokenWindow=await impact;
+    assert.equal(brokenWindow.kind,'glass');
+    assert.equal(brokenWindow.attacker,host.id);
     const later=await connect('test-room-later-session-012345');
     const result=await request(later,'room:join',{code:room.code,nickname:'Visitor'});
     assert.equal(result.impacts.length,1);

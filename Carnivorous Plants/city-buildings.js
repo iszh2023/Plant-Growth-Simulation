@@ -99,7 +99,7 @@ class CityBuildings {
     }
 
     boxAt(site,material,x,y,z,w,h,d,solid=false) {
-        this.city.box(material,site.x+x,y,site.z+z,w,h,d,solid);
+        this.city.box(material,site.x+x,y,site.z+z,w,h,d,solid).glassProperty=site;
     }
 
     at(site,x,y,z) {return new THREE.Vector3(site.x+x,y,site.z+z);}

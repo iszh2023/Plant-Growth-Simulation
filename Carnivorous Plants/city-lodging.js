@@ -84,11 +84,14 @@ class CityBeanbag {
 }
 
 class CitySuite {
-    constructor(surface,{name,x,z,y=0,garage=false,style='suite',width=9.4,balcony=null,stair=null}){
-        Object.assign(this,{surface,name,x,z,y,garage,style,width,depth:11.5,balcony,stair,brightness:.82,closed:false,sleeping:false});
+    constructor(surface,{name,x,z,y=0,garage=false,style='suite',width=9.4,balcony=null,stair=null,glassExempt=false}){
+        Object.assign(this,{surface,name,x,z,y,garage,style,width,depth:11.5,balcony,stair,glassExempt,brightness:.82,closed:false,sleeping:false});
         this.root=new THREE.Group();this.root.name=name;surface.root.add(this.root);
+        this.root.glassProperty=this;
         this.at=(dx,h,dz)=>new THREE.Vector3(x+dx,y+h,z+dz);
-        const wall=(mat,dx,h,dz,w,height,d,solid=true)=>surface.box(mat,x+dx,y+h,z+dz,w,height,d,solid);
+        const wall=(mat,dx,h,dz,w,height,d,solid=true)=>{
+            surface.box(mat,x+dx,y+h,z+dz,w,height,d,solid).glassProperty=this;
+        };
         const item=(mat,dx,h,dz,w,height,d,geo=surface.boxGeometry)=>{
             const mesh=new THREE.Mesh(geo,surface.materials[mat]);mesh.position.copy(this.at(dx,h,dz));mesh.scale.set(w,height,d);this.root.add(mesh);return mesh;
         };

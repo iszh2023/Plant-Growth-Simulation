@@ -30,7 +30,7 @@ const FIELD_GUIDE_CHAPTERS = [
                     <tr><th scope="row"><kbd>G</kbd></th><td>Pick up a pot, place a paid plant, catch bugs, or use a propagation station. From the driver’s seat near the garden gate, G operates the gate.</td></tr>
                     <tr><th scope="row"><kbd>Z</kbd> / <kbd>Y</kbd> / <kbd>K</kbd></th><td>Stow a carried item or open your backpack with Z. Open your car trunk with Y. Inspect your keyring with K.</td></tr>
                     <tr><th scope="row"><kbd>R</kbd></th><td>While driving, switch between looking behind the car and the normal driving camera.</td></tr>
-                    <tr><th scope="row"><kbd>Q</kbd></th><td>Take out the bat, then press Q to swing. Put it away with Z. Anyone you hit can get back up and shove you. Aim at glass to shatter it, furniture to send it tumbling, or water to make ripples.</td></tr>
+                    <tr><th scope="row"><kbd>Q</kbd></th><td>Take out the bat, then press Q to swing. Put it away with Z. Anyone you hit can get back up and shove you. Aim at glass to shatter it, furniture to send it tumbling, or water to make ripples. Breaking someone else’s car or building windows can start a police chase with a 10-coin fine for each broken pane if caught.</td></tr>
                     <tr><th scope="row"><kbd>F</kbd> / <kbd>T</kbd> / <kbd>H</kbd></th><td>Toggle the flashlight, open Travel, or open this guide. The fullscreen control is in the game window.</td></tr>
                 </tbody>
             </table>

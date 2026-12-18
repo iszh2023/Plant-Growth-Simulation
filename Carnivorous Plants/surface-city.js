@@ -74,12 +74,12 @@ class SurfaceCity {
         this.impactObjects.set(root,{label,root,colliders,onLand});
     }
 
-    registerGlassBatch(mesh,matrices,blockers){
+    registerGlassBatch(mesh,matrices,blockers,glassProperty){
         if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
         const bounds=new THREE.Box3(),impactParts=matrices.map((matrix,index)=>{
             const partBounds=mesh.geometry.boundingBox.clone().applyMatrix4(matrix);
             bounds.union(partBounds);
-            return {mesh,index,matrix,bounds:partBounds,glass:true,blocker:blockers[index]};
+            return {mesh,index,matrix,bounds:partBounds,glass:true,blocker:blockers[index],glassProperty};
         });
         this.impactBatches.push({bounds,impactParts});
     }
@@ -112,7 +112,7 @@ class SurfaceCity {
                         hitBounds.applyMatrix4(matrix).expandByScalar(.015);
                         bounds.union(hitBounds);
                         const part={mesh,index:i,matrix,bounds:hitBounds,collider:record.securityBoundary?null:record.collider,
-                            blocker:record.securityBoundary?record.collider:null,prop,glass};
+                            blocker:record.securityBoundary?record.collider:null,prop,glass,glassProperty:record.glassProperty};
                         prop?.parts.push(part);
                         impactParts.push(part);
                     }

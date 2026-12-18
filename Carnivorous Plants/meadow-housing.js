@@ -160,7 +160,10 @@ class MeadowHousing {
     tower(x,z,name,kind,price,floors,material){
         const s=this.surface,hotel=kind==='hotel',width=hotel?14.7:12.8,depth=13.2;
         const height=3.65*floors,roomY=height-3.56;
-        const box=(mat,dx,y,dz,w,h,d,solid=false)=>s.box(mat,x+dx,y,z+dz,w,h,d,solid);
+        const site={id:kind+'-'+this.sites.length,kind,name,price};
+        const box=(mat,dx,y,dz,w,h,d,solid=false)=>{
+            s.box(mat,x+dx,y,z+dz,w,h,d,solid).glassProperty=site;
+        };
         const garage=hotel?4.7:0;
         box('walk',0,.08,7.7,width+.9,.17,3.9);
         if(hotel){
@@ -187,7 +190,7 @@ class MeadowHousing {
         s.sign(name.toUpperCase(),x,3.74,z+front+.22,0,Math.min(width-1,9));
         const suite=new CitySuite(s,{name:name+(hotel?' guest suite':' penthouse'),x,z,y:roomY});
         const point=new THREE.Vector3(x+(hotel?garage:0),1.58,z+front+.16);
-        this.sites.push({id:kind+'-'+this.sites.length,kind,name,price,suite,point,exit:point.clone().add(new THREE.Vector3(0,.42,1.52))});
+        this.sites.push(Object.assign(site,{suite,point,exit:point.clone().add(new THREE.Vector3(0,.42,1.52))}));
     }
 
     connect(n){

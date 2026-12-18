@@ -213,11 +213,16 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
             selfDamage = combatDamage(attacker.car.strength, speed);
             at = victim.car.position;
         } else return callback(false);
+        const glass = kind === 'car' ? !victim.car.glass : kind === 'crash' && value.speed >= 11;
+        if (glass) {
+            victim.car.glass = true;
+            if (kind === 'crash') attacker.car.glass = true;
+        }
         lastCombat = now;
         io.to(room.channel).emit('room:combat', {
             kind, attacker: socket.id, target: value.target, nickname: player().nickname,
             from: attacker.position, at, layer: kind === 'player' ? victim.layer : victim.car.layer,
-            damage, selfDamage, glass: kind === 'car' || kind === 'crash' && value.speed >= 11
+            damage, selfDamage, glass
         });
         callback(true);
     });
@@ -231,7 +236,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
             distance(origin,hit) > 4.4 || !direction || Math.abs(Math.hypot(...direction)-1) > .02 ||
             !['glass','prop','water'].includes(value.kind)) return callback(false);
         lastWorld = now;
-        const entry = { id: ++room.impactId, kind: value.kind, layer: value.layer, origin, direction, hit };
+        const entry = { id: ++room.impactId, attacker: socket.id, kind: value.kind, layer: value.layer, origin, direction, hit };
         room.impacts.push(entry);
         if (room.impacts.length > 160) room.impacts.shift();
         io.to(room.channel).emit('room:impact', entry);

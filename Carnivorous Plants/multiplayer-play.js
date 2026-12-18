@@ -744,6 +744,7 @@ class CityMultiplayerPlay {
             const peer=this.mp.peers.get(target);
             if(peer)peer.hitUntil=now+650;
         } else {
+            if(kind==='car'&&attacker===self&&glass)this.n.streets.reportGlassBreak();
             const damageCar = (id, amount) => {
                 if(id===self){this.n.driving.multiplayerDamage(amount,glass);return;}
                 const other=this.mp.peers.get(id)?.state?.car;
@@ -759,16 +760,18 @@ class CityMultiplayerPlay {
 
     shipImpact(hit,direction,layer) {
         if(!this.mp.room||this.controlsPlayer||hit.object?.keepParent)return false;
+        if(hit.glass)this.n.encounters.impacts.strike(hit,direction,layer);
         this.socket.timeout(2500).emit('room:impact',{
             kind:hit.water?'water':hit.glass?'glass':'prop',layer,
             origin:this.game.camera.position.toArray(),hit:hit.point.toArray(),direction:direction.toArray()
         },(error,accepted)=>{
-            if(error||!accepted)this.n.encounters.impacts.strike(hit,direction,layer);
+            if(!hit.glass&&(error||!accepted))this.n.encounters.impacts.strike(hit,direction,layer);
         });
         return true;
     }
 
     addImpact(impact){
+        if(impact.kind==='glass'&&impact.attacker===this.socket.id)return;
         if(this.seenImpacts.has(impact.id))return;
         this.seenImpacts.add(impact.id);this.impacts.push(impact);
         if(this.impacts.length>180)this.impacts.shift();
@@ -788,7 +791,7 @@ class CityMultiplayerPlay {
             const hit=hits.target(direction,layer,new THREE.Vector3().fromArray(effect.origin),true);
             const point=new THREE.Vector3().fromArray(effect.hit);
             if (hit && point.distanceTo(hit.point)<.85 && effect.kind===(hit.water?'water':hit.glass?'glass':'prop'))
-                hits.strike(hit,direction,layer);
+                hits.strike(hit,direction,layer,false);
             else if(effect.kind==='water')hits.ripple({point,normal:direction.clone().normalize().negate()},layer);
             return false;
         });

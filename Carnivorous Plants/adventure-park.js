@@ -1,6 +1,7 @@
 class AdventurePark {
     constructor(surface) {
         this.surface=surface;this.root=new THREE.Group();surface.root.add(this.root);this.root.name='Lantern Pier Adventure Park';
+        this.root.glassProperty=this;
         this.minX=-168;this.maxX=168;this.front=-123;this.back=-169;
         this.arrival=new THREE.Vector3(0,2,-119.6);
         this.gatePoint=new THREE.Vector3(0,1.6,this.front+1.0);

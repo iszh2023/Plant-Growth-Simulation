@@ -2,6 +2,7 @@ class WhiteglassHotel {
     constructor(surface,x,z){
         Object.assign(this,{surface,x,z,name:'Whiteglass Hotel',garageY:-6.2,levels:9,story:3.48});
         this.root=new THREE.Group();this.root.name=this.name;surface.root.add(this.root);
+        this.glassExempt=true;this.root.glassProperty=this;
         this.drive={minX:22.5,maxX:31.5,bottom:3,top:34};
         this.stair={minX:-16.75,maxX:-14.05,bottom:2,top:15.25};
         this.stairOpening={...this.stair,bottom:1.49,top:15.82};
@@ -27,7 +28,7 @@ class WhiteglassHotel {
     }
 
     at(x,y,z){return new THREE.Vector3(this.x+x,y,this.z+z);}
-    box(mat,x,y,z,w,h,d,solid=false){this.surface.box(mat,this.x+x,y,this.z+z,w,h,d,solid);}
+    box(mat,x,y,z,w,h,d,solid=false){this.surface.box(mat,this.x+x,y,this.z+z,w,h,d,solid).glassProperty=this;}
     sign(text,x,y,z,width,rotation=0){this.surface.sign(text,this.x+x,y,this.z+z,rotation,width);}
 
     slab(x1,x2,z1,z2,y,material='plaster',thickness=.20){
@@ -138,7 +139,7 @@ class WhiteglassHotel {
         if(room){
             const balcony={width:room.balconyWidth,depth:room.balconyDepth,vip:room.id==='suite',open:false,panels:[]};
             room.unit=new CitySuite(this.surface,{name:room.id==='suite'?'VIP suite':room.name+' room',
-                x:this.x,z:this.z-23.42,y,style:room.style,width:room.width,balcony,stair:room.id==='suite'?this.vipStair:null});
+                x:this.x,z:this.z-23.42,y,style:room.style,width:room.width,balcony,stair:room.id==='suite'?this.vipStair:null,glassExempt:true});
             this.buildBalcony(room,y);
             room.entry=this.at(0,y+1.46,-17.56);
             room.outside=this.at(0,y+2,-16.1);
@@ -727,7 +728,7 @@ class WhiteglassHotel {
             batch.castShadow=mesh.castShadow;batch.receiveShadow=mesh.receiveShadow;
             poses.forEach((pose,i)=>batch.setMatrixAt(i,pose));
             garage.add(batch);
-            if(blockers.length)this.surface.registerGlassBatch(batch,poses,blockers);
+            if(blockers.length)this.surface.registerGlassBatch(batch,poses,blockers,this);
         }
         this.lane=[[-27,-23.5],[27,-23.5],[27,7.25],[-27,7.25]].map(([x,z])=>this.at(x,this.garageY+.038,z));
         this.drivers=Array.from({length:5},(_,i)=>{

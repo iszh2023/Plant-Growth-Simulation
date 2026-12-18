@@ -134,10 +134,10 @@ class CityImpact {
         return closest;
     }
 
-    strike(hit,direction,layer){
+    strike(hit,direction,layer,report=true){
         if(!hit)return;
         if(hit.water)this.ripple(hit,layer);
-        else if(hit.glass)this.breakGlass(hit,direction,layer);
+        else if(hit.glass)this.breakGlass(hit,direction,layer,report);
         else this.throwProp(hit,direction,layer);
     }
 
@@ -158,7 +158,23 @@ class CityImpact {
         part.removed=true;
     }
 
-    breakGlass({part,mesh,point},direction,layer){
+    reportableGlass({part,mesh}) {
+        const {buildings,driving,meadow}=this.n;
+        const ownCar=(driving.borrowed?.car??driving.car).root;
+        let property=part?.glassProperty,vehicle=null;
+        for(let node=mesh;node;node=node.parent){
+            property??=node.glassProperty;
+            if(node.userData.batVehicle)vehicle=node;
+        }
+        if(property?.glassExempt||property===buildings.home)return false;
+        if(vehicle)return vehicle!==ownCar;
+        if(!part&&!property)return false;
+        const site=property&&meadow.sites.find(candidate=>candidate===property||candidate.suite===property);
+        return !site||!meadow.owned.has(site.id);
+    }
+
+    breakGlass({part,mesh,point},direction,layer,report=true){
+        if(part?.removed||!part&&!mesh?.visible)return;
         if(part){this.removePart(part);part.collider?.makeEmpty();}
         else {
             mesh.visible=false;mesh.impactCollider?.makeEmpty();
@@ -169,6 +185,7 @@ class CityImpact {
             for(const collider of mesh.impactColliders||[])collider.makeEmpty();
         }
         this.glassBurst(point,direction,layer);
+        if(report&&this.reportableGlass({part,mesh}))this.n.streets.reportGlassBreak();
     }
 
     glassBurst(point,direction,layer){
