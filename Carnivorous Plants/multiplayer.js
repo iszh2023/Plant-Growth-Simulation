@@ -493,6 +493,7 @@ class CityMultiplayer {
         parkedLabel.visible = !state.driving;
         model.bumper.rotation.z = (parked.condition||0)*.0042;
         this.models.setGlass(model, Boolean(parked.glass));
+        this.models.setLights(model, Boolean(parked.lights), Boolean(parked.braking));
         paint.color.set(parked.paint);
         root.scale.setScalar({ compact: .86, standard: 1, large: 1.17 }[parked.size]);
         root.visible = true;

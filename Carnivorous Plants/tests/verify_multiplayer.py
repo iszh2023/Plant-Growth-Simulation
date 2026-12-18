@@ -107,6 +107,12 @@ with sync_playwright() as playwright:
         return peer.state.driving && !peer.avatar.root.visible && peer.car.model.root.visible &&
             peer.car.model.root.position.z > 14.5;
     }""")
+    host.keyboard.press("f")
+    friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].car?.model.lamps.on")
+    host.keyboard.down("s")
+    friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].car?.model.lamps.braking")
+    host.keyboard.up("s")
+    friend.wait_for_function("![...activeNurseryGame.multiplayer.peers.values()][0].car?.model.lamps.braking")
     print("PASS a second browser receives and renders the moving vehicle", flush=True)
     host.evaluate("activeNurseryGame.city.neighborhood.driving.exit()")
     friend.wait_for_function("""() => {

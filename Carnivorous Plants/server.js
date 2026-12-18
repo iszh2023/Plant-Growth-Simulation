@@ -16,7 +16,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=server-menu-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=server-menu-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=server-menu-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=vehicle-lights-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -52,7 +52,9 @@ function normalizeState(value) {
         size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard',
         strength: ['reinforced','armored'].includes(incomingCar.strength) ? incomingCar.strength : 'stock',
         condition: Number.isFinite(incomingCar.condition) ? Math.round(Math.min(100, Math.max(0, incomingCar.condition))) : 0,
-        glass: incomingCar.glass === true
+        glass: incomingCar.glass === true,
+        lights: incomingCar.lights === true,
+        braking: value.driving === true && incomingCar.layer === value.layer && incomingCar.braking === true
     } : null;
 
     const viewPosition = point(value.view?.position);

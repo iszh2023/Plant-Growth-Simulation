@@ -26,6 +26,14 @@ class CityVehicleModels {
             stripe:new THREE.MeshStandardMaterial({color:0xdcbf74,roughness:.64})
         };
         this.materials.glass.userData.breakableGlass=true;
+        const lens=(color,emissive=0,intensity=0)=>new THREE.MeshStandardMaterial({
+            color,emissive,emissiveIntensity:intensity,roughness:.29
+        });
+        this.lampMaterials={
+            front:[lens(0xcac5aa),lens(0xfff7e0,0xffecc3,1.8)],
+            rear:[lens(0x762426),lens(0xcb272b,0xfd1018,1.25)],
+            brake:[lens(0x542025),lens(0xf62630,0xff141e,2.35)]
+        };
         this.profiles=new Map();this.paints=new Map();
         const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const c=canvas.getContext('2d');
         const falloff=c.createRadialGradient(32,32,12,32,32,32);
@@ -41,6 +49,18 @@ class CityVehicleModels {
     box(parent,material,x,y,z,w,h,d) {
         const mesh=new THREE.Mesh(this.unit,material);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);
         parent.add(mesh);return mesh;
+    }
+
+    setLights(car,on,braking=false) {
+        const lamps=car.lamps;
+        if(lamps.on!==on){
+            for(const bank of ['front','rear'])for(const lens of lamps[bank])lens.material=this.lampMaterials[bank][Number(on)];
+            lamps.on=on;
+        }
+        if(lamps.braking!==braking){
+            lamps.brake.material=this.lampMaterials.brake[Number(braking)];
+            lamps.braking=braking;
+        }
     }
 
     profile(points,width) {
@@ -59,6 +79,7 @@ class CityVehicleModels {
         root.userData.vehicleStyle=kind;
         root.userData.vehiclePaint=color;
         const shell=new THREE.Group();root.add(shell);
+        const lamps={front:[],rear:[],brake:null,on:false,braking:false,override:null};
         const paint=this.paint(color),m=this.materials,box=(...args)=>this.box(shell,...args);
         const shadow=new THREE.Mesh(new THREE.PlaneGeometry(wide*2.9,long*2.5),this.shadowMaterial);
         shadow.rotation.x=-Math.PI/2;shadow.position.y=.013;root.add(shadow);
@@ -74,9 +95,9 @@ class CityVehicleModels {
         const {body,cab}=this.profiles.get(kind);
         if(!style)shell.add(new THREE.Mesh(body,paint),new THREE.Mesh(cab,m.glass));
         if(style) {
-            const detail=this.makeStyledBody(shell,kind,style,paint);
+            const detail=this.makeStyledBody(shell,kind,style,paint,lamps);
             const frunk=this.makeFrunk(shell,paint,long,wide,style.hood);
-            return {root,shell,wheels:this.makeStyledWheels(root,kind,style),wide,long,door:null,bumper:detail.bumper,frunk};
+            return {root,shell,wheels:this.makeStyledWheels(root,kind,style),wide,long,door:null,bumper:detail.bumper,frunk,lamps};
         }
         if(truck){
             box(paint,0,2.50,.75,1.95,.11,1.74);
@@ -99,11 +120,14 @@ class CityVehicleModels {
                 box(m.iron,s*.96,.68,-.02,.035,.023,long*1.45);
             }
         }
+        const materials=this.lampMaterials;
         for(const s of [-1,1]){
-            box(m.cream,s*wide*.67,.815,long-.055,.37,.192,.098);
-            box(m.tail,s*wide*.71,.802,-long-.009,.36,.153,.103);
+            lamps.front.push(box(materials.front[0],s*wide*.67,.815,long-.055,.37,.192,.098));
+            lamps.rear.push(box(materials.rear[0],s*wide*.71,.802,-long-.009,.36,.153,.103));
             box(m.glass,s*1.022,1.11,truck?1.08:.96,.20,.125,.24);
         }
+        lamps.brake=box(materials.brake[0],0,truck?2.64:1.73,truck?-long-.061:-long*.42-.125,.58,.066,.045);
+        lamps.brake.name='High-mounted brake light';
         const bumper=box(m.iron,0,.491,long+.016,wide*1.91,.164,.133);
         box(m.iron,0,.493,-long-.032,wide*1.90,.186,.141);
         box(m.alloy,0,.660,long+.077,.47,.127,.042);
@@ -127,10 +151,10 @@ class CityVehicleModels {
             this.box(door,m.glass,.025,.95,-.49,.071,.57,.91);
             this.box(door,m.alloy,.086,.49,-.88,.029,.044,.23);
         }
-        return {root,shell,wheels,wide,long,door,bumper};
+        return {root,shell,wheels,wide,long,door,bumper,lamps};
     }
 
-    makeStyledBody(shell,kind,style,paint) {
+    makeStyledBody(shell,kind,style,paint,lamps) {
         const {long:l,wide:w,hood,roof,tail,screen,back}=style,m=this.materials;
         const b=(...args)=>this.box(shell,...args);
         const wide=w*1.82;
@@ -149,6 +173,7 @@ class CityVehicleModels {
         b(paint,0,hood-.018,l*.73,wide*.89,.092,l*.46);
         const low=kind==='ferrari'||kind==='bugatti';
         const classic=kind==='classic',jeep=kind==='jeep',supra=kind==='supra';
+        const {front:[head],rear:[tailLens],brake:[brakeLens]}=this.lampMaterials;
         const grilleY=low?.48:hood-.40;
         b(m.iron,0,grilleY,l+.035,kind==='bugatti'?.48:wide*.68,.29,.045);
         if(kind==='bugatti'){
@@ -162,19 +187,33 @@ class CityVehicleModels {
         const round=(mat,x,y,z,radius)=>{
             const lens=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.036,20),mat);
             lens.rotation.x=Math.PI/2;lens.position.set(x,y,z);shell.add(lens);
+            return lens;
         };
         for(const side of [-1,1]){
             const x=side*w*.64;
-            if(classic||jeep){round(m.alloy,x,hood-.16,l+.049,.172);round(m.cream,x,hood-.16,l+.075,.142);}
-            else {
-                const led=b(m.cream,x,hood-.165,l+.048,low?.39:.42,low?.086:.132,.068);
+            if(classic||jeep){
+                round(m.alloy,x,hood-.16,l+.049,.172);
+                lamps.front.push(round(head,x,hood-.16,l+.075,.142));
+            }else if(kind==='bugatti'){
+                for(let i=0;i<4;i++)lamps.front.push(b(head,x+(i-1.5)*.091,hood-.168+i*side*.007,l+.055,.069,.077,.055));
+            }else{
+                const led=b(head,x,hood-.165,l+.048,low?.39:.42,low?.086:.132,.068);
                 led.rotation.z=side*(low?.18:.09);
-                if(supra)b(m.cream,x,hood-.26,l+.05,.29,.035,.051);
+                lamps.front.push(led);
+                if(supra)lamps.front.push(b(head,x,hood-.26,l+.05,.29,.035,.051));
             }
             if(supra||kind==='ferrari'){
-                round(m.tail,x-.084,tail-.21,-l-.057,.103);round(m.tail,x+.084,tail-.21,-l-.057,.103);
-            } else for(let i=0;i<(kind==='mustang'?3:1);i++)
-                b(m.tail,x+(i-(kind==='mustang'?1:0))*.078,tail-.23,-l-.066,kind==='mustang'?.05:.36,.125,.061);
+                for(const offset of [-.084,.084])lamps.rear.push(round(tailLens,x+offset,tail-.21,-l-.057,.103));
+            }else if(kind==='mustang'){
+                for(let i=-1;i<=1;i++)lamps.rear.push(b(tailLens,x+i*.078,tail-.23,-l-.066,.05,.125,.061));
+            }else if(kind==='honda'){
+                lamps.rear.push(b(tailLens,x,tail-.23,-l-.066,.37,.063,.061),
+                    b(tailLens,x+side*.15,tail-.17,-l-.066,.064,.14,.061));
+            }else if(kind==='jeep'){
+                lamps.rear.push(b(tailLens,side*w*.76,tail-.21,-l-.066,.168,.205,.061));
+            }else if(classic){
+                lamps.rear.push(b(tailLens,x,tail-.23,-l-.066,.36,.104,.061));
+            }
             b(paint,side*wide*.455,(roof+hood)/2-.078,-.14,.060,(roof-hood)*.70,.082);
             b(m.alloy,side*wide*.538,.94,l*.064,.075,.050,.235);
             b(m.iron,side*wide*.537,.45,l*.055,.081,.111,l*1.20);
@@ -182,6 +221,12 @@ class CityVehicleModels {
             b(paint,side*wide*.545,hood+.115,l*.495,.223,.058,.21);
             if(low)b(m.iron,side*wide*.535,.738,-l*.52,.051,.21,.54);
         }
+        if(kind==='bugatti')lamps.rear.push(b(tailLens,0,tail-.22,-l-.071,wide*.88,.057,.058));
+        const slope=Math.atan2(l*.13,.19);
+        const glassRear=l*(back+.23)-.069*Math.tan(slope)-.075/Math.cos(slope);
+        lamps.brake=b(brakeLens,0,roof-.069,glassRear,wide*.36,.065,.043);
+        lamps.brake.rotation.x=slope;
+        lamps.brake.name='High-mounted brake light';
         if(supra||kind==='ferrari'){
             for(const side of [-1,1])b(paint,side*w*.63,tail+.09,-l*.86,.08,.27,.105);
             b(paint,0,tail+.245,-l*.86,wide+.11,.077,.27);
@@ -372,6 +417,13 @@ class CityDriving {
         this.tuning={shape:'supra',color:'#367a73',size:'standard',speed:'stock',acceleration:'stock',deceleration:'stock',grip:'stock',strength:'stock',warranty:false};
         this.car=models.car(this.tuning.shape,0x367a73);this.car.root.name='Your car';
         this.car.root.position.copy(buildings.home.parking);this.car.root.rotation.y=Math.PI;this.surface.root.add(this.car.root);
+        this.headlightBeams=new THREE.Group();
+        this.headlightBeams.name='Headlight beams';this.headlightBeams.visible=false;
+        this.beams=[-1,1].map(side=>{
+            const light=new THREE.SpotLight(0xfff0d8,4.2,37,Math.PI/8,.47,1);
+            this.headlightBeams.add(light,light.target);
+            return {light,side};
+        });
         this.layer='surface';this.layerChangedAt=-Infinity;
         this.lowerRoot=new THREE.Group();this.lowerRoot.name='Driveable vehicles below the lake';
         this.market.scene.add(this.lowerRoot);this.lowerRoot.visible=false;
@@ -404,6 +456,45 @@ class CityDriving {
 
     get position(){return this.car.root.position;}
     get heading(){return this.car.root.rotation.y;}
+
+    lightPeriod() {
+        const elapsed=this.city.atmosphere.state?.seconds??0;
+        const minute=WorldClock.minutesAt(elapsed),day=Math.floor(elapsed/WorldClock.cycleSeconds);
+        if(minute>=20*60||minute<7*60+30)return day*2+1;
+        return day*2+(minute<WorldClock.startMinutes?2:0);
+    }
+
+    lightsOn(car=this.car,period=this.lightPeriod()) {
+        const override=car.lamps.override;
+        return override?.period===period?override.on:period%2===1;
+    }
+
+    toggleLights() {
+        const period=this.lightPeriod();
+        const on=!this.lightsOn(this.car,period);
+        this.car.lamps.override={on,period};
+        this.updateLights(this.neighborhood.playerLayer());
+        window.activeNurseryGame?.persistence?.queueSave();
+        return on;
+    }
+
+    updateLights(layer) {
+        const period=this.lightPeriod(),car=this.car;
+        for(const vehicle of [car,this.borrowed?.car]){
+            if(!vehicle)continue;
+            if(vehicle.lamps.override?.period!==period)vehicle.lamps.override=null;
+            this.models.setLights(vehicle,this.lightsOn(vehicle,period),vehicle===car&&this.driving&&this.keys.has('KeyS'));
+        }
+        if(this.headlightBeams.parent!==car.root){
+            car.root.add(this.headlightBeams);
+            const y=car.lamps.front[0].position.y;
+            for(const {light,side} of this.beams){
+                light.position.set(side*car.wide*.64,y,car.long+.14);
+                light.target.position.set(side*car.wide*.86,.06,car.long+17);
+            }
+        }
+        this.headlightBeams.visible=car.lamps.on&&this.layer===layer;
+    }
 
     updateParkedBox() {
         this.parkedBox.makeEmpty();this.parkedLowerBox.makeEmpty();
@@ -492,6 +583,7 @@ class CityDriving {
 
     stop() {
         this.speed=0;this.waterVelocity.set(0,0,0);this.keys.clear();
+        this.models.setLights(this.car,this.car.lamps.on);
     }
 
     exitPoint() {
@@ -547,6 +639,11 @@ class CityDriving {
     keyDown(event,controls) {
         if(event.code==='Escape'){controls.unlock();this.keys.clear();return;}
         if(event.code==='KeyE'&&!event.repeat){if(!this.neighborhood.airport.driverAction())this.exit();return;}
+        if(event.code==='KeyF'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+            event.preventDefault();
+            if(!event.repeat)this.toggleLights();
+            return;
+        }
         if(event.code==='KeyR'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
             event.preventDefault();
             if(!event.repeat){
@@ -598,6 +695,7 @@ class CityDriving {
         const {shape,color,size}=tuning,old=this.car,root=old.root,previous=this.tuning;
         if(shape!==previous.shape||color!==previous.color){
             const next=this.models.car(shape,Number('0x'+color.slice(1)));
+            next.lamps.override=old.lamps.override;
             const parent=root.parent;
             next.root.name='Your car';next.root.position.copy(root.position);next.root.rotation.copy(root.rotation);
             if(parent){parent.remove(root);parent.add(next.root);}
@@ -961,6 +1059,7 @@ class CityDriving {
             const item=this.market.storage.current();
             if(item)item.model.visible=this.neighborhood.trunk.open;
         }
+        this.updateLights(layer);
         this.car.bumper.rotation.z=this.damage*.0042;
         for(const [i,mark] of this.scuffs.entries())mark.visible=this.damage>=7+i*19;
         this.smoke.visible=!this.borrowed&&this.damage>=55&&this.layer==='surface'&&layer==='surface';
@@ -978,14 +1077,16 @@ class CityDriving {
                 this.layer==='lower'?'Look + WASD hover · Rise in the lake shaft for the gardens · E exit · Y trunk':
                     'Look + WASD hover · White roof portal returns to the lake · E exit · Y trunk';
             const movement=this.ramp?'W forward · S back · follow the ramp':this.borrowed?'WASD drive · E exit':controls;
-            this.hud.querySelector('small').textContent=movement+(this.rearView?' · R face forward':' · R look back');
+            this.hud.querySelector('small').textContent=movement+' · F lights '+(this.car.lamps.on?'on':'off')+
+                (this.rearView?' · R face forward':' · R look back');
         }
     }
 
     snapshot() {
         if(this.borrowed)return this.borrowed.saved;
         return {position:this.position.toArray(),heading:this.heading,damage:this.damage,glass:Boolean(this.car.root.userData.multiplayerGlass),layer:this.layer,
-            driving:this.driving,dive:this.diving,ramp:this.ramp,cockpit:Boolean(this.cockpit),rearView:this.driving&&this.rearView,tuning:{...this.tuning}};
+            driving:this.driving,dive:this.diving,ramp:this.ramp,cockpit:Boolean(this.cockpit),rearView:this.driving&&this.rearView,
+            lightOverride:this.car.lamps.override,tuning:{...this.tuning}};
     }
 
     restore(data) {
@@ -994,6 +1095,7 @@ class CityDriving {
             this.moveVehicleTo(data.layer||'surface');
             this.position.fromArray(data.position);this.car.root.rotation.y=data.heading;this.damage=data.damage;
             this.models.setGlass(this.car,Boolean(data.glass));
+            this.car.lamps.override=data.lightOverride??null;
             this.driving=Boolean(data.driving);this.diving=data.dive||null;
             this.ramp=data.ramp||null;this.cockpit=Boolean(data.cockpit);this.rearView=this.driving&&Boolean(data.rearView);
         }

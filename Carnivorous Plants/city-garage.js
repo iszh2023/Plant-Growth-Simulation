@@ -26,12 +26,15 @@ class CityGarage {
             '<h2 id="garage-title">Market Street Auto</h2><p>Most changes cost 10 coins. The heavy-duty body costs 30 coins.</p>'+
             '<div class="garage-content"><div class="garage-preview"></div><div class="garage-options"></div></div>'+
             '<div class="garage-actions"><button type="button" class="garage-apply"></button>'+
+            '<button type="button" class="garage-lights" aria-pressed="false">Car lights · Off</button>'+
             '<button type="button" class="garage-warranty"></button></div><p class="garage-coverage">Lifetime warranty covers 50% of every future repair.</p>'+
             '<p class="home-shop-status" role="status"></p></section>';
         neighborhood.display.append(this.modal);this.feedback=this.modal.querySelector('[role=status]');
         this.previewHost=this.modal.querySelector('.garage-preview');
         this.apply=this.modal.querySelector('.garage-apply');this.warranty=this.modal.querySelector('.garage-warranty');
+        this.lightsButton=this.modal.querySelector('.garage-lights');
         this.apply.onclick=()=>this.install();this.warranty.onclick=()=>this.purchaseWarranty();
+        this.lightsButton.onclick=()=>{this.driving.toggleLights();this.refreshLights();};
         this.modal.querySelector('.exploration-close').onclick=()=>this.close(true);
         this.modal.addEventListener('click',event=>{if(event.target===this.modal)this.close(true);});
         this.fields={};
@@ -93,6 +96,19 @@ class CityGarage {
         this.warranty.disabled=this.driving.tuning.warranty;
         this.warranty.textContent=this.warranty.disabled?'Lifetime warranty active':'Lifetime warranty · '+p.money(p.price(10000));
         this.warranty.title='50% off every future repair';
+        this.refreshLights();
+    }
+
+    refreshLights() {
+        const on=this.driving.lightsOn(),pressed=String(on);
+        if(this.lightsButton.getAttribute('aria-pressed')!==pressed){
+            this.lightsButton.setAttribute('aria-pressed',pressed);
+            this.lightsButton.textContent='Car lights · '+(on?'On':'Off');
+        }
+        if(this.previewVehicle&&this.previewVehicle.lamps.on!==on){
+            this.n.models.setLights(this.previewVehicle,on);
+            this.renderer.render(this.preview,this.previewCamera);
+        }
     }
 
     install() {
@@ -137,6 +153,7 @@ class CityGarage {
         const {shape,color,size}=this.selected();
         this.previewVehicle=this.n.models.car(shape,Number('0x'+color.slice(1)));
         this.previewVehicle.root.scale.setScalar({compact:.86,standard:1,large:1.17}[size]);
+        this.n.models.setLights(this.previewVehicle,this.driving.lightsOn());
         this.preview.add(this.previewVehicle.root);this.renderer.render(this.preview,this.previewCamera);
     }
 
@@ -173,6 +190,7 @@ class CityGarage {
     }
 
     update(dt,now) {
+        if(this.open)this.refreshLights();
         const job=this.job,d=this.driving;if(!job)return;
         const route=this.repairRoute(),tech=this.tech;
         job.elapsed+=dt;
