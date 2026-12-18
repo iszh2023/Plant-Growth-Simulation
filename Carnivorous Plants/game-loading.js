@@ -13,7 +13,20 @@ const GAME_LOADING_TIPS = [
     ['Why not?', 'Try exploring the ocean.'],
     ['Have you ever wondered?', 'Why is there a shovel at the back of the plant shop?'],
     ['Why not?', 'Try parkour on the rooftops.'],
-    ['Did you know?', 'There’s a luxury hotel somewhere in the game. See if you can find it.']
+    ['Did you know?', 'There’s a luxury hotel somewhere in the game. See if you can find it.'],
+    ['Tip:', "Don't crash into civilians!"],
+    ['Tip:', "Don't park your car in the middle of the road!"],
+    ['Tip:', 'Fullscreen for a better experience!'],
+    ['Did you know:', 'Your license plate number is based on the time you joined the server!'],
+    ['Did you know:', 'New updates every week!'],
+    ['Did you know:', "If you join an admin's server, you're in luck!"],
+    ['Did you know:', 'Share this game for free money!'],
+    ['Tip:', 'Earn up to 10,000 coins with a secret pitcher plant...'],
+    ['Did you know:', "You can change your car's sensitivity at Market Street Auto!"],
+    ['Did you know:', 'R to look back in your car!'],
+    ['Did you know:', "You can steal people's cars and houses with keys! They're just waiting for you on the sidewalk!"],
+    ['Why not:', "Try to gain access to you neighbor's house with a key, then put a plant on their floor! Wait until nitghttime for something to happen..."],
+    ['Why not:', 'Try to find all the ways to ragebait an NPC! >:D']
 ];
 
 const GameLoading = {
