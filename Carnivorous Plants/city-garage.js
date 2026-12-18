@@ -38,6 +38,7 @@ class CityGarage {
         this.modal.querySelector('.exploration-close').onclick=()=>this.close(true);
         this.modal.addEventListener('click',event=>{if(event.target===this.modal)this.close(true);});
         this.fields={};
+        const options=this.modal.querySelector('.garage-options');
         for(const [key,[label,values]] of Object.entries(this.options)){
             const row=document.createElement('label'),text=document.createElement('span');
             const field=document.createElement(values?'select':'input');field.name=key;
@@ -45,8 +46,19 @@ class CityGarage {
             if(values)for(const [value,name] of Object.entries(values))field.add(new Option(name,value));
             else field.type='color';
             field.oninput=()=>{this.refresh();this.renderPreview();};
-            this.fields[key]=field;this.modal.querySelector('.garage-options').append(row);
+            this.fields[key]=field;options.append(row);
         }
+        const {min,max,defaultValue}=CITY_CONTROL_SENSITIVITY;
+        options.insertAdjacentHTML('beforeend','<div class="garage-sensitivity">'+
+            '<label for="garage-control-sensitivity">Control Sensitivity</label><output for="garage-control-sensitivity"></output>'+
+            '<input id="garage-control-sensitivity" type="range" min="'+min+'" max="'+max+'" value="'+defaultValue+'"></div>');
+        this.sensitivity=options.querySelector('#garage-control-sensitivity');
+        this.sensitivityValue=options.querySelector('.garage-sensitivity output');
+        this.sensitivity.oninput=()=>{
+            this.driving.controlSensitivity=this.sensitivity.valueAsNumber;
+            this.refreshSensitivity();
+        };
+        this.sensitivity.onchange=()=>window.activeNurseryGame?.persistence?.queueSave();
         document.addEventListener('keydown',event=>{
             if(!this.open||event.code!=='Escape')return;
             event.preventDefault();event.stopImmediatePropagation();this.close(false);
@@ -69,6 +81,7 @@ class CityGarage {
         this.driving.stop();stopMovement();menus.closeOtherPanels();menus.closeTravel(false);menus.toggleHelp(false);
         controls.unlock();
         for(const [key,field] of Object.entries(this.fields))field.value=this.driving.tuning[key];
+        this.refreshSensitivity();
         this.modal.hidden=false;this.feedback.textContent='';this.refresh();this.renderPreview();
         this.modal.querySelector('.exploration-close').focus();
     }
@@ -97,6 +110,13 @@ class CityGarage {
         this.warranty.textContent=this.warranty.disabled?'Lifetime warranty active':'Lifetime warranty · '+p.money(p.price(10000));
         this.warranty.title='50% off every future repair';
         this.refreshLights();
+    }
+
+    refreshSensitivity() {
+        const value=this.driving.controlSensitivity;
+        this.sensitivity.value=value;
+        this.sensitivityValue.value=value+'%';
+        this.sensitivity.setAttribute('aria-valuetext',value+'%');
     }
 
     refreshLights() {

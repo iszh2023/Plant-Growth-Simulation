@@ -8,6 +8,7 @@ const CITY_CAR_STYLES={
     classic:{name:'Classic coupe',long:2.68,wide:1.02,hood:1.12,roof:1.64,tail:1.12,screen:.43,back:-.72},
     jeep:{name:'Jeep',long:2.41,wide:1.04,hood:1.19,roof:2.0,tail:1.39,screen:.50,back:-.89}
 };
+const CITY_CONTROL_SENSITIVITY={min:40,max:160,defaultValue:100};
 
 class CityVehicleModels {
     constructor(surface) {
@@ -30,7 +31,7 @@ class CityVehicleModels {
             color,emissive,emissiveIntensity:intensity,roughness:.29
         });
         this.lampMaterials={
-            front:[lens(0xcac5aa),lens(0xfff7e0,0xffecc3,1.8)],
+            front:[lens(0xcac5aa),lens(0xfff7e0,0xffecc3,.85)],
             rear:[lens(0x762426),lens(0xcb272b,0xfd1018,1.25)],
             brake:[lens(0x542025),lens(0xf62630,0xff141e,2.35)]
         };
@@ -414,13 +415,14 @@ class CityDriving {
         this.neighborhood=neighborhood;
         const {city,buildings,models}=neighborhood;
         this.city=city;this.market=city.market;this.camera=city.camera;this.surface=city.surface;this.models=models;
-        this.tuning={shape:'supra',color:'#367a73',size:'standard',speed:'stock',acceleration:'stock',deceleration:'stock',grip:'stock',strength:'stock',warranty:false};
+        this.tuning={shape:'classic',color:'#367a73',size:'standard',speed:'stock',acceleration:'stock',deceleration:'stock',grip:'stock',strength:'stock',warranty:false};
+        this.controlSensitivity=CITY_CONTROL_SENSITIVITY.defaultValue;
         this.car=models.car(this.tuning.shape,0x367a73);this.car.root.name='Your car';
         this.car.root.position.copy(buildings.home.parking);this.car.root.rotation.y=Math.PI;this.surface.root.add(this.car.root);
         this.headlightBeams=new THREE.Group();
         this.headlightBeams.name='Headlight beams';this.headlightBeams.visible=false;
         this.beams=[-1,1].map(side=>{
-            const light=new THREE.SpotLight(0xfff0d8,4.2,37,Math.PI/8,.47,1);
+            const light=new THREE.SpotLight(0xfff0d8,2.4,32,Math.PI/8,.47,1);
             this.headlightBeams.add(light,light.target);
             return {light,side};
         });
@@ -783,10 +785,15 @@ class CityDriving {
         window.activeNurseryGame?.persistence?.queueSave();
     }
 
+    steeringInput(locked) {
+        if(!locked)return 0;
+        return (Number(this.keys.has('KeyA'))-Number(this.keys.has('KeyD')))*this.controlSensitivity/100;
+    }
+
     surfaceStep(dt,locked,now) {
         const pressed=key=>locked&&this.keys.has(key);
         const accelerator=pressed('KeyS')?-1:Number(pressed('KeyW'));
-        const steer=Number(pressed('KeyA'))-Number(pressed('KeyD'));
+        const steer=this.steeringInput(locked);
         const max=({stock:19,sport:23,track:27}[this.tuning.speed]||19)*(1-this.damage*.0068),target=accelerator>0?max:accelerator<0?-5.3:0;
         const acceleration={stock:5.4,sport:8,track:11.5}[this.tuning.acceleration]||5.4;
         const braking={stock:6.2,sport:9.1,track:13.4}[this.tuning.deceleration]||6.2;
@@ -890,7 +897,7 @@ class CityDriving {
 
     backupStep(dt,locked,now){
         const direction=locked?(Number(this.keys.has('KeyW'))-Number(this.keys.has('KeyS'))):0;
-        const steer=locked?(Number(this.keys.has('KeyA'))-Number(this.keys.has('KeyD'))):0;
+        const steer=this.steeringInput(locked);
         const setting=direction&&this.speed*direction>=0?this.tuning.acceleration:this.tuning.deceleration;
         const response={stock:5,sport:7.2,track:10}[setting]||5;
         this.speed=THREE.MathUtils.lerp(this.speed,direction*5.5,Math.min(1,dt*response));
@@ -926,9 +933,11 @@ class CityDriving {
             right.set(-right.x,right.y,-right.z);
         }
         const pressed=key=>locked&&this.keys.has(key);
+        const steer=this.steeringInput(locked);
         const desired=forward.multiplyScalar(Number(pressed('KeyW'))-Number(pressed('KeyS')))
-            .addScaledVector(right,Number(pressed('KeyD'))-Number(pressed('KeyA')));
-        if(desired.lengthSq()>0)desired.normalize().multiplyScalar(13.5);
+            .addScaledVector(right,-steer);
+        if(desired.lengthSq()>1)desired.normalize();
+        desired.multiplyScalar(13.5);
         const setting=desired.lengthSq()&&desired.dot(this.waterVelocity)>=0?this.tuning.acceleration:this.tuning.deceleration;
         const response={stock:6.6,sport:9.4,track:12.2}[setting]||6.6;
         this.waterVelocity.lerp(desired,Math.min(1,dt*response));
@@ -950,7 +959,8 @@ class CityDriving {
         if(this.multiplayerCollision(next,this.heading,now)){this.waterVelocity.set(0,0,0);return;}
         if(delta.lengthSq()>.0002){
             const angle=Math.atan2(delta.x,delta.z),turn=angle-this.heading;
-            if(Math.hypot(delta.x,delta.z)>.015)this.car.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
+            const turnResponse=steer?6*this.controlSensitivity/100:6;
+            if(Math.hypot(delta.x,delta.z)>.015)this.car.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*turnResponse);
             const pitch=-Math.atan2(delta.y,Math.max(.03,Math.hypot(delta.x,delta.z)));
             this.car.root.rotation.x=THREE.MathUtils.lerp(this.car.root.rotation.x,pitch*.77,Math.min(1,dt*7));
         }
@@ -1083,13 +1093,16 @@ class CityDriving {
     }
 
     snapshot() {
-        if(this.borrowed)return this.borrowed.saved;
+        if(this.borrowed)return {...this.borrowed.saved,controlSensitivity:this.controlSensitivity};
         return {position:this.position.toArray(),heading:this.heading,damage:this.damage,glass:Boolean(this.car.root.userData.multiplayerGlass),layer:this.layer,
             driving:this.driving,dive:this.diving,ramp:this.ramp,cockpit:Boolean(this.cockpit),rearView:this.driving&&this.rearView,
-            lightOverride:this.car.lamps.override,tuning:{...this.tuning}};
+            lightOverride:this.car.lamps.override,tuning:{...this.tuning},controlSensitivity:this.controlSensitivity};
     }
 
     restore(data) {
+        const {min,max,defaultValue}=CITY_CONTROL_SENSITIVITY;
+        this.controlSensitivity=Number.isFinite(data?.controlSensitivity)?
+            THREE.MathUtils.clamp(data.controlSensitivity,min,max):defaultValue;
         if(data){
             if(data.tuning)this.configure({...this.tuning,...data.tuning});
             this.moveVehicleTo(data.layer||'surface');

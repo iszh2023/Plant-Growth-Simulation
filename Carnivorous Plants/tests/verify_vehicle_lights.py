@@ -1,4 +1,4 @@
-"""Exercise manual lights, the brake bar, model shapes and scheduled lighting."""
+"""Exercise vehicle defaults, garage steering settings, and scheduled lighting."""
 import os
 
 from playwright.sync_api import sync_playwright
@@ -31,8 +31,10 @@ with sync_playwright() as playwright:
         });
     """)
     page.goto(URL, timeout=60000)
-    page.locator("#start-game-btn").click()
-    page.wait_for_function("!!window.activeNurseryGame?.persistence")
+    page.get_by_role("button", name="Make private collection", exact=True).click()
+    page.locator("#collection-name").fill("Garage test")
+    page.get_by_role("button", name="Create Collection", exact=True).click()
+    page.wait_for_function("window.activeNurseryGame?.persistence?.enabled")
     page.locator("#three-canvas").click(position={"x": 375, "y": 275})
     assert page.evaluate("""() => {
         window.a=activeNurseryGame;
@@ -52,9 +54,11 @@ with sync_playwright() as playwright:
                 brake.position.z>=0||brake.material!==models.lampMaterials.brake[1]||
                 ray.intersectObject(car.shell,true)[0]?.object!==brake)return false;
         }
-        return signatures.size===7&&!d.car.lamps.on&&!d.car.lamps.braking;
+        return signatures.size===7&&d.tuning.shape==='classic'&&d.controlSensitivity===100&&
+            models.lampMaterials.front[1].emissiveIntensity<1&&d.beams.every(({light})=>light.intensity<3&&light.distance<37)&&
+            !d.car.lamps.on&&!d.car.lamps.braking;
     }""")
-    print("PASS seven distinct lamp layouts glow independently", flush=True)
+    print("PASS the classic coupe starts with softer headlights and seven distinct lamp layouts still work", flush=True)
 
     page.evaluate("""() => {
         d.position.set(5,.035,9);
@@ -83,8 +87,45 @@ with sync_playwright() as playwright:
     assert page.evaluate("d.car.lamps.on && n.garage.previewVehicle.lamps.on")
     assert page.evaluate("a.market.balanceCents")==wallet
     assert page.evaluate("d.snapshot().lightOverride?.on === true")
+
+    sensitivity = garage.get_by_role("slider",name="Control Sensitivity")
+    assert sensitivity.input_value()=="100"
+    turn = """key => {
+        const saved=d.snapshot();
+        d.position.set(5,.035,9);d.car.root.rotation.y=0;d.speed=5;d.steering=0;
+        d.keys.add('KeyW');d.keys.add(key);
+        d.surfaceStep(.06,true,performance.now());
+        const heading=d.heading;
+        d.stop();d.position.fromArray(saved.position);d.car.root.rotation.y=saved.heading;
+        return heading;
+    }"""
+    sensitivity.press("Home")
+    assert sensitivity.get_attribute("aria-valuetext")=="40%"
+    left_low=page.evaluate(turn, "KeyA")
+    right_low=page.evaluate(turn, "KeyD")
+    sensitivity.press("End")
+    assert sensitivity.get_attribute("aria-valuetext")=="160%"
+    left_high=page.evaluate(turn, "KeyA")
+    right_high=page.evaluate(turn, "KeyD")
+    assert left_high>left_low*3>0 and right_high<right_low*3<0
+    assert page.evaluate("a.market.balanceCents")==wallet
+    assert garage.get_by_role("button", name="Apply changes", exact=False).is_disabled()
+
+    page.wait_for_function("""async () => {
+        const save=await CollectionStore.read(game.gameData.slotIndex);
+        return save?.nurseryState?.city?.neighborhood?.car?.controlSensitivity===160;
+    }""", polling=100)
+    assert page.evaluate("""async () => {
+        const save=await CollectionStore.read(game.gameData.slotIndex);
+        const savedCar=save.nurseryState.city.neighborhood.car;
+        const {controlSensitivity,...oldCar}=savedCar;
+        d.restore({...oldCar,tuning:{...oldCar.tuning,shape:'supra'}});
+        if(d.controlSensitivity!==100||d.tuning.shape!=='supra')return false;
+        d.restore(savedCar);
+        return d.controlSensitivity===160&&d.tuning.shape==='classic';
+    }""")
     garage.get_by_role("button",name="Close garage").click()
-    print("PASS the garage button switches the actual car and preview without a purchase", flush=True)
+    print("PASS the garage lamp switch and sensitivity setting are free, and steering sensitivity saves", flush=True)
 
     assert page.evaluate("""() => {
         const clock=(minute,day=0)=>{

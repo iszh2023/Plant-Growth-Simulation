@@ -1898,6 +1898,9 @@ body:not(.game-active) {
 .garage-options label {display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:.91rem;}
 .garage-options select,.garage-options input {min-height:31px;border:1px solid #65767b;border-radius:5px;background:#31454c;color:#f7efde;padding:3px 6px;}
 .garage-options select {width:min(66%,165px);}
+.garage-sensitivity {display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 9px;margin-top:3px;}
+.garage-sensitivity output {font-size:.85rem;font-variant-numeric:tabular-nums;}
+.garage-sensitivity input[type=range] {grid-column:1/-1;width:100%;min-height:24px;padding:0;border:0;background:transparent;accent-color:#edcea0;cursor:ew-resize;}
 .garage-actions {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:7px;}
 .garage-coverage {font-size:.83rem;color:#d8d9c9;margin:0;}
 .garage-panel .home-shop-status {margin:5px 0 0;}

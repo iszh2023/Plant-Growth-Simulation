@@ -47,7 +47,7 @@ function normalizeState(value) {
         layer: incomingCar.layer,
         heading: angle(incomingCar.heading),
         pitch: Math.max(-Math.PI, Math.min(Math.PI, angle(incomingCar.pitch))),
-        style: CAR_STYLES.has(incomingCar.style) ? incomingCar.style : 'supra',
+        style: CAR_STYLES.has(incomingCar.style) ? incomingCar.style : 'classic',
         paint: typeof incomingCar.paint === 'string' && /^#[a-f0-9]{6}$/i.test(incomingCar.paint) ? incomingCar.paint : '#367a73',
         size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard',
         strength: ['reinforced','armored'].includes(incomingCar.strength) ? incomingCar.strength : 'stock',
