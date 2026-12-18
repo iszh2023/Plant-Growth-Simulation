@@ -1,6 +1,7 @@
 class CityEncounters {
     constructor(n){
         this.n=n;this.city=n.city;this.roadTime=0;this.driver=null;this.push=null;this.hit=null;
+        this.civilianBumps=new Map();
         this.impacts=new CityImpact(n);
         this.bat=new THREE.Group();this.bat.name='Held bat';this.city.camera.add(this.bat);
         const {models}=n,m=models.materials;
@@ -194,6 +195,110 @@ class CityEncounters {
         } else {
             hit.retaliated=true;person.arms[1].arm.rotation.x=-1.45;
             this.startPush(p,now);
+        }
+    }
+
+    civiliansNearCar(travel) {
+        const d=this.n.driving;
+        const people=this.n.airport.region(d.position)==='meadow'?this.n.meadow.people():this.n.residents.civilians;
+        const reach=d.car.long*d.car.root.scale.x+Math.abs(travel)+.55,nearby=[];
+        const feet=new THREE.Vector3();
+        for(const person of people){
+            const {root}=person;
+            if(root.userData.staggered||root.userData.adminPinned||!this.impacts.visible(root))continue;
+            root.getWorldPosition(feet);
+            if(feet.distanceToSquared(d.position)<=reach*reach)nearby.push({person,feet:feet.clone()});
+        }
+        return nearby;
+    }
+
+    bumpCivilians(nearby,point,heading,now) {
+        const d=this.n.driving;
+        for(const {person,feet} of nearby){
+            const flags=person.root.userData;
+            if(flags.staggered||now<(flags.carBumpCooldown??0)||Math.abs(feet.y-point.y)>.68)continue;
+            const gap=d.distanceFromBody(feet,point,heading);
+            if(gap>.32||gap+.0001>=d.distanceFromBody(feet))continue;
+            flags.carReaction=flags.staggered=true;
+            const sidewalk=this.sidewalk(feet)??this.sidewalk(point);
+            const home=sidewalk?sidewalk.setY(Math.max(.15,sidewalk.y-2)):feet.clone();
+            this.civilianBumps.set(person,{car:d.car,phase:'fall',at:now,home,rotation:person.body.rotation.x});
+            person.root.rotation.y=Math.atan2(point.x-feet.x,point.z-feet.z);
+        }
+    }
+
+    moveCivilian(person,target,speed,dt,now,parked=null) {
+        const {root}=person,parent=root.parent,previous=root.getWorldPosition(new THREE.Vector3());
+        const usualSpeed=person.speed;
+        root.userData.retaliating=true;person.speed=speed;
+        this.city.residents.walk(person,parent.worldToLocal(target.clone()),dt,now,parked);
+        person.speed=usualSpeed;delete root.userData.retaliating;
+        const next=root.getWorldPosition(new THREE.Vector3());
+        const eyeHeight=1.55*root.scale.y;
+        previous.y+=eyeHeight;next.y+=eyeHeight;
+        this.city.surface.garden.resolveMovement(previous,next,eyeHeight);
+        next.y-=eyeHeight;
+        root.position.copy(parent.worldToLocal(next.clone()));
+        return next;
+    }
+
+    updateCivilianBumps(layer,dt,now) {
+        if(!this.civilianBumps.size)return;
+        const d=this.n.driving;
+        const finish=(person,reaction)=>{
+            delete person.root.userData.carReaction;delete person.root.userData.staggered;
+            person.root.userData.carBumpCooldown=now+1500;
+            person.body.rotation.x=reaction.rotation;person.head.rotation.x=0;
+            this.civilianBumps.delete(person);
+        };
+        for(const [person,reaction] of this.civilianBumps){
+            const {root,body,head}=person;
+            if(!root.parent||root.userData.adminPinned){finish(person,reaction);continue;}
+            const elapsed=(now-reaction.at)/1000,feet=root.getWorldPosition(new THREE.Vector3());
+            if(reaction.phase==='fall'){
+                const fall=elapsed<.3?Math.sin(elapsed/.3*Math.PI/2):elapsed<.8?1:Math.max(0,1-(elapsed-.8)/.5);
+                body.rotation.x=-fall*1.47;head.rotation.x=fall*.19;
+                if(elapsed>=1.3)reaction.phase='chase';
+                continue;
+            }
+            if(reaction.phase==='chase'){
+                const sameCar=layer==='surface'&&d.layer==='surface'&&d.car===reaction.car&&
+                    feet.distanceToSquared(d.position)<120*120&&Math.abs(feet.y-d.position.y)<.9;
+                if(sameCar){
+                    const gap=d.distanceFromBody(feet);
+                    if(gap>.68){
+                        const target=d.position.clone().sub(feet).setY(0).normalize().multiplyScalar(gap-.45).add(feet);
+                        const speed=Math.max(person.speed,Math.abs(d.speed)*1.25);
+                        const arrived=this.moveCivilian(person,target,speed,dt,now);
+                        reaction.blockedFor=arrived.distanceToSquared(feet)>.000025?0:(reaction.blockedFor??0)+dt;
+                        if(reaction.blockedFor<2.5)continue;
+                    } else {
+                        const curb=this.sidewalk(feet)??this.sidewalk(d.position);
+                        if(curb)reaction.home=curb.setY(Math.max(.15,curb.y-2));
+                        root.rotation.y=Math.atan2(d.position.x-feet.x,d.position.z-feet.z);
+                        reaction.phase='hit';reaction.at=now;
+                        d.damage=Math.min(100,d.damage+5);this.n.airport.adjustHealth(-1);
+                        this.city.notice('Civilian retaliation','The civilian hit your car.',2400);
+                        window.activeNurseryGame?.persistence?.queueSave();
+                        continue;
+                    }
+                }
+                reaction.phase='return';reaction.at=now;
+            }
+            if(reaction.phase==='hit'){
+                const arc=Math.sin(Math.PI*Math.min(1,elapsed/.52));
+                person.arms[1].arm.rotation.x=-.38-arc*1.45;
+                person.arms[1].elbow.rotation.x=-.2-arc*.46;
+                body.rotation.x=.15*arc;
+                if(elapsed<.52)continue;
+                reaction.phase='return';reaction.at=now;body.rotation.x=0;
+            }
+            const parked=layer==='surface'&&d.layer==='surface'?
+                d.bounds(new THREE.Box3(),d.car,d.position,d.heading):null;
+            const returned=this.moveCivilian(person,reaction.home,person.speed,dt,now,parked);
+            if(Math.hypot(returned.x-reaction.home.x,returned.z-reaction.home.z)<.16||now-reaction.at>20000){
+                finish(person,reaction);
+            }
         }
     }
 }

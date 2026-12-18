@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=car-steering-1">
+    <link rel="stylesheet" href="styles.css?v=license-plate-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -34,7 +34,7 @@
     <script src="ocean-life.js?v=reef-impact-1"></script>
     <script src="ocean-layer.js?v=admin-controls-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
-    <script src="field-guide.js?v=car-steering-1"></script>
+    <script src="field-guide.js?v=license-plate-1"></script>
     <script src="exploration-menus.js?v=multiplayer-1"></script>
     <script src="plant-storage.js?v=biting-hamata-1"></script>
     <script src="city-buildings.js?v=roof-jumping-1"></script>
@@ -51,18 +51,18 @@
     <script src="city-residents.js?v=reef-impact-1"></script>
     <script src="ocean-treasure.js?v=shared-play-1"></script>
     <script src="city-life.js?v=biting-hamata-1"></script>
-    <script src="city-vehicles.js?v=car-steering-1"></script>
+    <script src="city-vehicles.js?v=license-plate-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin-code.js?v=room-badges-1"></script>
     <script src="city-admin.js?v=player-stats-1"></script>
-    <script src="city-garage.js?v=car-steering-1"></script>
+    <script src="city-garage.js?v=license-plate-1"></script>
     <script src="city-streets.js?v=reef-impact-1"></script>
     <script src="food-models.js?v=reef-impact-1"></script>
     <script src="city-food.js?v=player-stats-1"></script>
     <script src="city-drops.js?v=reef-impact-1"></script>
     <script src="city-impact.js?v=private-nursery-1"></script>
-    <script src="city-encounters.js?v=shared-play-1"></script>
-    <script src="city-neighborhood.js?v=reef-impact-1"></script>
+    <script src="city-encounters.js?v=civilian-bumps-1"></script>
+    <script src="city-neighborhood.js?v=civilian-bumps-1"></script>
     <script src="collection-store.js"></script>
     <script src="nursery-save.js?v=private-nursery-1"></script>
     <script src="in-game-store.js?v=full-save-1"></script>
@@ -1786,7 +1786,7 @@
                             driving:driving.driving,held:NurseryLayout.privateAt(position)?null:multiplayer.play.describe(),
                             car:{
                                 layer:driving.layer,position:car.getWorldPosition(carWorldPosition).toArray(),
-                                heading:car.rotation.y,pitch:car.rotation.x,style:vehicle.vehicleStyle,
+                                heading:car.rotation.y,pitch:car.rotation.x,style:vehicle.vehicleStyle,plate:vehicle.licensePlate,
                                 paint:'#'+vehicle.vehiclePaint.toString(16).padStart(6,'0'),size:driving.tuning.size,
                                 condition:driving.damage,strength:driving.tuning.strength,glass:Boolean(vehicle.multiplayerGlass),
                                 lights:driving.car.lamps.on,braking:driving.car.lamps.braking

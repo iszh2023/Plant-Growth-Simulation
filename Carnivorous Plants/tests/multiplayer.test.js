@@ -92,7 +92,7 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     host.emit('player:update', {
         layer: 'lower', position: [12, -19, -31], heading: Math.PI, driving: true,
         car: { layer: 'lower', position: [9, -21, -31], heading: -1, pitch: .2, style: 'mustang', paint: '#e16060', size: 'large',
-            lights: true, braking: true }
+            lights: true, braking: true, plate: '083045' }
     });
     const carUpdate = await driving;
     const car = carUpdate.state;
@@ -100,7 +100,7 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     assert.equal(car.driving, true);
     assert.deepEqual(car.car, {
         layer: 'lower', position: [9, -21, -31], heading: -1, pitch: .19999999999999998,
-        style: 'mustang', paint: '#e16060', size: 'large', strength: 'stock', condition: 0, glass: false,
+        style: 'mustang', plate: '083045', paint: '#e16060', size: 'large', strength: 'stock', condition: 0, glass: false,
         lights: true, braking: true
     });
 

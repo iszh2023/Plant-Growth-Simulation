@@ -16,7 +16,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=player-stats-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=vehicle-lights-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=player-stats-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=license-plate-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -48,6 +48,7 @@ function normalizeState(value) {
         heading: angle(incomingCar.heading),
         pitch: Math.max(-Math.PI, Math.min(Math.PI, angle(incomingCar.pitch))),
         style: CAR_STYLES.has(incomingCar.style) ? incomingCar.style : 'classic',
+        plate: typeof incomingCar.plate === 'string' && /^[A-Z0-9]{6}$/.test(incomingCar.plate) ? incomingCar.plate : null,
         paint: typeof incomingCar.paint === 'string' && /^#[a-f0-9]{6}$/i.test(incomingCar.paint) ? incomingCar.paint : '#367a73',
         size: CAR_SIZES.has(incomingCar.size) ? incomingCar.size : 'standard',
         strength: ['reinforced','armored'].includes(incomingCar.strength) ? incomingCar.strength : 'stock',

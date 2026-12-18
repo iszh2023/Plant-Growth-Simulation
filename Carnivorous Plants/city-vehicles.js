@@ -9,6 +9,7 @@ const CITY_CAR_STYLES={
     jeep:{name:'Jeep',long:2.41,wide:1.04,hood:1.19,roof:2.0,tail:1.39,screen:.50,back:-.89}
 };
 const CITY_CONTROL_SENSITIVITY={min:40,max:160,defaultValue:100};
+const CITY_LICENSE_PLATE=/^[A-Z0-9]{6}$/;
 
 class CityVehicleModels {
     constructor(surface) {
@@ -16,6 +17,7 @@ class CityVehicleModels {
         this.unit=surface.boxGeometry;
         this.wheel=new THREE.CylinderGeometry(.36,.36,.26,17);
         this.hub=new THREE.CylinderGeometry(.212,.212,.28,14);
+        this.plateFace=new THREE.PlaneGeometry(.66,.206);
         this.materials={
             rubber:new THREE.MeshStandardMaterial({color:0x232628,roughness:.97}),
             alloy:new THREE.MeshStandardMaterial({color:0xaeb9bd,roughness:.31,metalness:.73}),
@@ -292,6 +294,38 @@ class CityVehicleModels {
         });
     }
 
+    setPlate(car,number) {
+        if(!CITY_LICENSE_PLATE.test(number||'')){this.clearPlate(car);return;}
+        if(car.root.userData.licensePlate===number)return;
+        if(!car.plate){
+            const canvas=document.createElement('canvas');canvas.width=512;canvas.height=160;
+            const map=new THREE.CanvasTexture(canvas);map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
+            const material=new THREE.MeshBasicMaterial({map,toneMapped:false});
+            const front=new THREE.Mesh(this.plateFace,material),rear=new THREE.Mesh(this.plateFace,material);
+            front.name='Front license plate';rear.name='Rear license plate';
+            front.position.set(0,.57,car.long+.174);
+            rear.position.set(0,car.root.userData.vehicleStyle==='jeep'?.54:.62,-car.long-.175);
+            rear.rotation.y=Math.PI;
+            car.shell.add(front,rear);
+            car.plate={canvas,material,front,rear};
+        }
+        const {canvas,material}=car.plate,ctx=canvas.getContext('2d');
+        ctx.fillStyle='#202a23';ctx.fillRect(0,0,512,160);
+        ctx.fillStyle='#fff3cc';ctx.fillRect(8,8,496,144);
+        ctx.fillStyle='#1b2720';ctx.font='bold 106px monospace';
+        ctx.textBaseline='middle';ctx.textAlign='center';
+        ctx.fillText(number,256,83,458);
+        material.map.needsUpdate=true;
+        car.root.userData.licensePlate=number;
+    }
+
+    clearPlate(car) {
+        if(!car.plate)return;
+        const {front,rear,material}=car.plate;
+        car.shell.remove(front,rear);material.map.dispose();material.dispose();
+        delete car.plate;delete car.root.userData.licensePlate;
+    }
+
     roll(car,distance,steering=0) {
         for(const {pivot,axle,front} of car.wheels){
             axle.rotation.x-=distance/.36;
@@ -411,13 +445,19 @@ class CityTraffic {
 }
 
 class CityDriving {
+    static plateAt(date=new Date()) {
+        return [date.getHours(),date.getMinutes(),date.getSeconds()].map(value=>String(value).padStart(2,'0')).join('');
+    }
+
     constructor(neighborhood,display) {
         this.neighborhood=neighborhood;
         const {city,buildings,models}=neighborhood;
         this.city=city;this.market=city.market;this.camera=city.camera;this.surface=city.surface;this.models=models;
-        this.tuning={shape:'classic',color:'#367a73',size:'standard',speed:'stock',acceleration:'stock',deceleration:'stock',grip:'stock',strength:'stock',warranty:false};
+        this.tuning={shape:'classic',color:'#367a73',size:'standard',speed:'stock',acceleration:'stock',deceleration:'stock',grip:'stock',strength:'stock',
+            warranty:false,plate:CityDriving.plateAt(),plateCustomized:false};
         this.controlSensitivity=CITY_CONTROL_SENSITIVITY.defaultValue;
         this.car=models.car(this.tuning.shape,0x367a73);this.car.root.name='Your car';
+        models.setPlate(this.car,this.tuning.plate);
         this.car.root.position.copy(buildings.home.parking);this.car.root.rotation.y=Math.PI;this.surface.root.add(this.car.root);
         this.headlightBeams=new THREE.Group();
         this.headlightBeams.name='Headlight beams';this.headlightBeams.visible=false;
@@ -697,6 +737,7 @@ class CityDriving {
         const {shape,color,size}=tuning,old=this.car,root=old.root,previous=this.tuning;
         if(shape!==previous.shape||color!==previous.color){
             const next=this.models.car(shape,Number('0x'+color.slice(1)));
+            this.models.clearPlate(old);
             next.lamps.override=old.lamps.override;
             const parent=root.parent;
             next.root.name='Your car';next.root.position.copy(root.position);next.root.rotation.copy(root.rotation);
@@ -708,10 +749,27 @@ class CityDriving {
                 mark.rotation.z=-.33;this.scuffs.push(mark);
             }
         }
-        this.tuning={...tuning};
+        const plate=typeof tuning.plate==='string'&&CITY_LICENSE_PLATE.test(tuning.plate)?tuning.plate:previous.plate;
+        this.tuning={...tuning,plate};
+        this.models.setPlate(this.car,this.tuning.plate);
         this.car.root.scale.setScalar({compact:.86,standard:1,large:1.17}[size]||1);
         if(this.car!==old)this.neighborhood.trunk?.attachToCar();
         this.updateParkedBox();
+    }
+
+    setRoomJoinPlate() {
+        const tuning=this.borrowed?.tuning??this.tuning;
+        if(tuning.plateCustomized)return;
+        tuning.plate=CityDriving.plateAt();
+        this.models.setPlate(this.borrowed?.car??this.car,tuning.plate);
+        if(this.borrowed)this.borrowed.saved.tuning.plate=tuning.plate;
+        window.activeNurseryGame?.persistence?.queueSave();
+    }
+
+    distanceFromBody(feet,position=this.position,heading=this.heading) {
+        const dx=feet.x-position.x,dz=feet.z-position.z,c=Math.cos(heading),s=Math.sin(heading),scale=this.car.root.scale.x;
+        return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-this.car.wide*scale),
+            Math.max(0,Math.abs(dx*s+dz*c)-this.car.long*scale));
     }
 
     penetration(box,point,fx,fz) {
@@ -804,6 +862,8 @@ class CityDriving {
         const delta=distance/steps,turn=this.steering*delta/(2.38+.082*Math.abs(this.speed));
         let moved=0;
         const hotel=this.neighborhood.meadow.whiteglass;
+        const encounters=this.neighborhood.encounters;
+        const civilians=Math.abs(distance)>.0001?encounters.civiliansNearCar(distance):[];
         for(let i=0;i<steps;i++){
             let heading=this.heading+turn;
             const point=this.position.clone();
@@ -827,6 +887,7 @@ class CityDriving {
                 }
             }
             if(this.multiplayerCollision(point,heading,now))break;
+            if(civilians.length)encounters.bumpCivilians(civilians,point,heading,now);
             this.car.root.rotation.y=heading;
             if(this.borrowed&&this.overLake(point,-.60)){this.speed=0;break;}
             const home=this.neighborhood.buildings.home;

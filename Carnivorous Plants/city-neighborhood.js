@@ -37,6 +37,8 @@ class NeighborhoodResidents {
             patron.root.name=business.name+' visitor';patron.root.position.copy(business.visitorRoute[(i+1)%3]);
             return {business,staff,patron,next:(i+2)%3,pause:0};
         });
+        this.civilians=[...this.walkers.map(entry=>entry.person),...this.households.map(entry=>entry.person),
+            ...this.shops.map(entry=>entry.patron)];
     }
 
     makePerson(i,child=false) {
@@ -191,7 +193,7 @@ class NeighborhoodResidents {
     }
 
     crossingPeople() {
-        return this.walkers.filter(({person,from,to},i)=>(!this.night||i<3)&&from.lot!==to.lot&&
+        return this.walkers.filter(({person,from,to},i)=>(!this.night||i<3)&&!person.root.userData.carReaction&&from.lot!==to.lot&&
             person.root.position.distanceToSquared(from.point)>1.2&&person.root.position.distanceToSquared(to.point)>1.2)
             .map(({person})=>person.root);
     }
@@ -202,6 +204,7 @@ class NeighborhoodResidents {
         this.night=night;
         for(const [i,walker] of this.walkers.entries()){
             const {person,to}=walker,position=person.root.position;
+            if(person.root.userData.carReaction)continue;
             if(night&&i>=3){person.root.visible=false;continue;}
             const close=position.distanceToSquared(camera.position)<65*65;
             person.root.visible=close;
@@ -221,6 +224,7 @@ class NeighborhoodResidents {
         }
         for(const resident of this.households){
             const {person,house,plan,index}=resident,position=person.root.position,point=plan[index];
+            if(person.root.userData.carReaction){this.setProps(resident,false,false,now,0);continue;}
             const close=position.distanceToSquared(camera.position)<52*52;
             person.root.visible=close;
             if(night){
@@ -251,14 +255,20 @@ class NeighborhoodResidents {
         }
         for(const shop of this.shops) {
             const {staff,patron,business}=shop;
-            if(night){staff.root.visible=patron.root.visible=false;continue;}
+            if(night){
+                staff.root.visible=false;
+                if(!patron.root.userData.carReaction)patron.root.visible=false;
+                continue;
+            }
             const near=staff.root.position.distanceToSquared(camera.position)<49*49;
-            staff.root.visible=patron.root.visible=near;
+            staff.root.visible=near;
             if(near){
                 this.rig.animate(staff,false,dt,now);
                 staff.arms[1].arm.rotation.x=-.21+.13*Math.sin(now*.003);
                 staff.arms[1].elbow.rotation.x=-1.14;
             }
+            if(patron.root.userData.carReaction)continue;
+            patron.root.visible=near;
             if(now<shop.pause){if(near)this.rig.animate(patron,false,dt,now);continue;}
             if(this.rig.walk(patron,business.visitorRoute[shop.next],dt,now,parkedCar)){
                 shop.pause=now+(shop.next===3?5500+Math.random()*5200:400);
@@ -652,6 +662,7 @@ class CityNeighborhood {
         this.encounters.updateRoad(layer,dt,now);
         this.encounters.updateBat(layer,now);
         this.encounters.updateHit(layer,dt,now);
+        this.encounters.updateCivilianBumps(layer,dt,now);
         this.encounters.impacts.update(layer,dt);
         this.encounters.updatePush(now);
     }

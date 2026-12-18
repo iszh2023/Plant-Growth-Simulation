@@ -111,10 +111,7 @@ with sync_playwright() as playwright:
     assert page.evaluate("a.market.balanceCents")==wallet
     assert garage.get_by_role("button", name="Apply changes", exact=False).is_disabled()
 
-    page.wait_for_function("""async () => {
-        const save=await CollectionStore.read(game.gameData.slotIndex);
-        return save?.nurseryState?.city?.neighborhood?.car?.controlSensitivity===160;
-    }""", polling=100)
+    page.wait_for_function("game.gameData.nurseryState?.city?.neighborhood?.car?.controlSensitivity===160")
     assert page.evaluate("""async () => {
         const save=await CollectionStore.read(game.gameData.slotIndex);
         const savedCar=save.nurseryState.city.neighborhood.car;
@@ -124,8 +121,41 @@ with sync_playwright() as playwright:
         d.restore(savedCar);
         return d.controlSensitivity===160&&d.tuning.shape==='classic';
     }""")
+    assert page.evaluate("CityDriving.plateAt(new Date(2026,11,18,8,30,45)) === '083045'")
+    initial_plate=page.evaluate("d.tuning.plate")
+    assert len(initial_plate)==6 and initial_plate.isascii() and initial_plate.isdigit()
+    plate=garage.get_by_role("textbox",name="License Plate")
+    assert plate.input_value()==initial_plate
+    plate.fill("A!")
+    assert plate.input_value()=="A"
+    assert garage.get_by_role("button",name="Apply changes",exact=True).is_disabled()
+    custom_plate="AB"+initial_plate[2:]
+    plate.fill(custom_plate.lower())
+    assert plate.input_value()==custom_plate
+    assert page.evaluate("n.garage.previewVehicle.root.userData.licensePlate")==custom_plate
+    page.evaluate("a.market.balanceCents=3000;a.market.updateWallet()")
+    garage.get_by_role("button",name="Apply changes · 10 coins",exact=True).click()
+    assert page.evaluate("a.market.balanceCents")==2000
+    assert page.evaluate("""number => {
+        d.car.root.updateMatrixWorld(true);
+        return d.car.root.userData.licensePlate===number&&[d.car.plate.front,d.car.plate.rear].every(face=>{
+            const target=face.getWorldPosition(new THREE.Vector3());
+            const outward=new THREE.Vector3(0,0,1).applyQuaternion(face.getWorldQuaternion(new THREE.Quaternion()));
+            const ray=new THREE.Raycaster(target.clone().addScaledVector(outward,3),outward.negate());
+            return ray.intersectObject(d.car.shell,true)[0]?.object===face;
+        });
+    }""", custom_plate)
+    page.wait_for_function("""number => {
+        const car=game.gameData.nurseryState?.city?.neighborhood?.car;
+        return car?.tuning.plate===number&&car.tuning.plateCustomized;
+    }""", arg=custom_plate, polling=100)
+    assert page.evaluate("""number => {
+        d.setRoomJoinPlate();
+        return d.tuning.plate===number;
+    }""", custom_plate)
     garage.get_by_role("button",name="Close garage").click()
     print("PASS the garage lamp switch and sensitivity setting are free, and steering sensitivity saves", flush=True)
+    print("PASS zero-padded default, legible front and rear plate faces, per-character pricing, and custom plate persistence", flush=True)
 
     assert page.evaluate("""() => {
         const clock=(minute,day=0)=>{
@@ -139,6 +169,39 @@ with sync_playwright() as playwright:
         clock(1240,1);d.toggleLights();
         return !clock(1420,1)&&!clock(4,1)&&!clock(479,1)&&!clock(480,2)&&clock(1200,2);
     }""")
+    assert page.evaluate("""() => {
+        const e=n.encounters,p=n.residents.walkers[0].person,now=performance.now();
+        d.stop();d.driving=true;d.moveVehicleTo('surface');
+        d.car.root.rotation.y=0;
+        const clearStreet=[[74,42],[74,34],[98,42],[98,34]].find(([x,z])=>{
+            d.position.set(x,.035,z);
+            return !d.blocked(new THREE.Vector3(x,.035,z+.7),0);
+        });
+        if(!clearStreet)throw Error('No clear stretch of road for the test');
+        for(const other of n.residents.civilians)other.root.visible=other===p;
+        p.root.position.set(d.position.x,.15,d.position.z+d.car.long+.37);
+        d.speed=4;d.keys.add('KeyW');
+        n.airport.health=100;n.airport.adjustHealth(0);d.damage=0;
+        d.surfaceStep(.08,true,now);
+        if(e.civilianBumps.get(p)?.phase!=='fall')throw Error('No moving-car civilian impact');
+        e.updateCivilianBumps('surface',.1,now+450);
+        if(p.body.rotation.x> -1.4||d.damage!==0)throw Error('The civilian must fall before retaliation');
+        e.updateCivilianBumps('surface',.1,now+1400);
+        d.position.z+=12;d.speed=4;
+        const before=p.root.position.clone();
+        e.updateCivilianBumps('surface',.1,now+1500);
+        if(Math.abs(before.distanceTo(p.root.position)-.5)>.015)throw Error('Incorrect 1.25× pursuit speed');
+        d.position.set(p.root.position.x,.035,p.root.position.z-d.car.long-.5);
+        e.updateCivilianBumps('surface',.1,now+1600);
+        if(e.civilianBumps.get(p)?.phase!=='hit'||d.damage!==5||n.airport.health!==99)throw Error('Retaliation damage is wrong');
+        e.updateCivilianBumps('surface',.1,now+1800);
+        if(d.damage!==5||n.airport.health!==99)throw Error('Retaliation repeated');
+        const curb=e.civilianBumps.get(p).home.clone();
+        for(let i=0;i<100&&e.civilianBumps.has(p);i++)e.updateCivilianBumps('surface',.1,now+2200+i*100);
+        if(e.civilianBumps.has(p)||p.root.position.distanceTo(curb)>.24)throw Error('The civilian did not walk back to the sidewalk');
+        return true;
+    }""")
     assert not errors, errors
     print("PASS lights turn on at 8:00 PM and off at 8:00 AM, including after a manual override", flush=True)
+    print("PASS a moving car knocks civilians down, they catch up at 1.25× speed, hit once, and walk back", flush=True)
     browser.close()

@@ -48,6 +48,20 @@ class CityGarage {
             field.oninput=()=>{this.refresh();this.renderPreview();};
             this.fields[key]=field;options.append(row);
         }
+        options.insertAdjacentHTML('beforeend','<div class="garage-plate">'+
+            '<label for="garage-license-plate">License Plate</label>'+
+            '<input id="garage-license-plate" name="plate" type="text" maxlength="6" autocomplete="off" spellcheck="false" aria-describedby="garage-plate-price">'+
+            '<small id="garage-plate-price">6 letters or digits · 5 coins per character changed</small></div>');
+        const plate=this.fields.plate=options.querySelector('#garage-license-plate');
+        plate.oninput=()=>{
+            const number=plate.value.replace(/[^a-z0-9]/gi,'').toUpperCase();
+            if(plate.value!==number)plate.value=number;
+            this.refresh();
+            if(this.previewVehicle){
+                this.n.models.setPlate(this.previewVehicle,CITY_LICENSE_PLATE.test(number)?number:this.driving.tuning.plate);
+                this.renderer.render(this.preview,this.previewCamera);
+            }
+        };
         const {min,max,defaultValue}=CITY_CONTROL_SENSITIVITY;
         options.insertAdjacentHTML('beforeend','<div class="garage-sensitivity">'+
             '<label for="garage-control-sensitivity">Control Sensitivity</label><output for="garage-control-sensitivity"></output>'+
@@ -99,13 +113,18 @@ class CityGarage {
     edits(tuning) {return Object.keys(this.fields).filter(key=>tuning[key]!==this.driving.tuning[key]);}
 
     editCost(tuning,edits){
-        return edits.reduce((sum,key)=>sum+(key==='strength'&&tuning.strength==='armored'?3000:1000),0);
+        return edits.reduce((sum,key)=>{
+            if(key==='plate')return sum+500*[...tuning.plate].filter((character,i)=>character!==this.driving.tuning.plate[i]).length;
+            return sum+(key==='strength'&&tuning.strength==='armored'?3000:1000);
+        },0);
     }
 
     refresh() {
         const tuning=this.selected(),edits=this.edits(tuning),p=this.market;
-        this.apply.textContent='Apply changes · '+p.money(p.price(this.editCost(tuning,edits)));
-        this.apply.disabled=edits.length===0;
+        const validPlate=CITY_LICENSE_PLATE.test(tuning.plate);
+        this.fields.plate.setAttribute('aria-invalid',String(!validPlate));
+        this.apply.textContent=validPlate?'Apply changes · '+p.money(p.price(this.editCost(tuning,edits))):'Apply changes';
+        this.apply.disabled=!validPlate||edits.length===0;
         this.warranty.disabled=this.driving.tuning.warranty;
         this.warranty.textContent=this.warranty.disabled?'Lifetime warranty active':'Lifetime warranty · '+p.money(p.price(10000));
         this.warranty.title='50% off every future repair';
@@ -133,11 +152,12 @@ class CityGarage {
 
     install() {
         const tuning=this.selected(),edits=this.edits(tuning);
-        if(!edits.length||this.job)return false;
+        if(!edits.length||this.job||!CITY_LICENSE_PLATE.test(tuning.plate))return false;
         const price=this.editCost(tuning,edits);
         if(!this.market.spend(price)){
             this.feedback.textContent='You need '+this.market.money(price)+' for these changes.';return false;
         }
+        if(edits.includes('plate'))tuning.plateCustomized=true;
         this.driving.configure(tuning);this.refresh();this.feedback.textContent='Changes installed.';
         window.activeNurseryGame?.persistence?.save();return true;
     }
@@ -166,12 +186,14 @@ class CityGarage {
             }
         }
         if(this.previewVehicle){
+            this.n.models.clearPlate(this.previewVehicle);
             this.preview.remove(this.previewVehicle.root);
             // Shared body, wheel and paint assets live in CityVehicleModels.
             this.previewVehicle.root.traverse(child=>{if(child.isMesh&&child.geometry.type==='PlaneGeometry')child.geometry.dispose();});
         }
-        const {shape,color,size}=this.selected();
+        const {shape,color,size,plate}=this.selected();
         this.previewVehicle=this.n.models.car(shape,Number('0x'+color.slice(1)));
+        this.n.models.setPlate(this.previewVehicle,CITY_LICENSE_PLATE.test(plate)?plate:this.driving.tuning.plate);
         this.previewVehicle.root.scale.setScalar({compact:.86,standard:1,large:1.17}[size]);
         this.n.models.setLights(this.previewVehicle,this.driving.lightsOn());
         this.preview.add(this.previewVehicle.root);this.renderer.render(this.preview,this.previewCamera);

@@ -232,7 +232,11 @@ class CityMultiplayer {
                 this.status.textContent = result?.error ?? 'Room request timed out. Try again.';
                 return;
             }
-            if (!reconnect) { this.chat.replaceChildren();this.play.clearRoom(); }
+            if (!reconnect) {
+                this.chat.replaceChildren();
+                this.play.clearRoom();
+                if (this.room?.code !== result.room.code) this.game.city.neighborhood.driving.setRoomJoinPlate();
+            }
             this.room = result.room;
             this.items.join(result.ownerId, result.items || []);
             this.hostId = result.hostId;
@@ -424,6 +428,7 @@ class CityMultiplayer {
         if (!peer.car) return;
         const { model, paint, shared, label } = peer.car;
         model.root.parent?.remove(model.root);
+        this.models.clearPlate(model);
         model.root.traverse(object => {
             if (object.isMesh && !shared.has(object.geometry)) object.geometry.dispose();
         });
@@ -494,6 +499,7 @@ class CityMultiplayer {
         model.bumper.rotation.z = (parked.condition||0)*.0042;
         this.models.setGlass(model, Boolean(parked.glass));
         this.models.setLights(model, Boolean(parked.lights), Boolean(parked.braking));
+        this.models.setPlate(model, parked.plate);
         paint.color.set(parked.paint);
         root.scale.setScalar({ compact: .86, standard: 1, large: 1.17 }[parked.size]);
         root.visible = true;

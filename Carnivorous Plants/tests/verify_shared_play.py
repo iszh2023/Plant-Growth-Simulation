@@ -59,6 +59,7 @@ with sync_playwright() as playwright:
     host.get_by_role("button", name="Multiplayer", exact=True).click()
     host.get_by_role("dialog", name="Multiplayer").get_by_label("Player name").fill("Rowan")
     host.wait_for_function("activeNurseryGame.multiplayer.socket.connected")
+    host.evaluate("CityDriving.plateAt = CityDriving.plateAt.bind(CityDriving, new Date(2026,11,18,8,30,45))")
     host.get_by_label("Room name").fill(room_name)
     host.get_by_label("List this room publicly").check()
     host.get_by_role("button", name="Create room").click()
@@ -77,6 +78,13 @@ with sync_playwright() as playwright:
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
     host.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
     print("PASS a public room appears live and joins from the main menu", flush=True)
+    friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0]?.car?.model.root.userData.licensePlate === '083045'")
+    host.evaluate("""() => {
+        const driving=activeNurseryGame.city.neighborhood.driving;
+        driving.configure({...driving.tuning,plate:'CITY42',plateCustomized:true});
+    }""")
+    friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0]?.car?.model.root.userData.licensePlate === 'CITY42'")
+    print("PASS the join-time plate and its customization appear on the other player's car", flush=True)
 
     host.get_by_role("button", name="Close multiplayer").click()
     for page, z in ((host, 8), (friend, 10.2)):
