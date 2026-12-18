@@ -257,11 +257,15 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal(returned.admin,true);
     assert.equal(await request(returning,'room:admin-remove',host.id),false);
 
-    const removed=receive(returning,'room:removed');
-    assert.equal(await request(host,'room:admin-remove',returning.id),true);
+    assert.equal(await request(host,'room:admin-remove',returning.id),false);
+    assert.equal((await request(returning,'room:join',{code:room.code,nickname:'Casey'})).admin,true);
+    assert.equal(await request(returning,'room:admin-remove',later.id),false);
+
+    const removed=receive(later,'room:removed');
+    assert.equal(await request(host,'room:admin-remove',later.id),true);
     assert.equal(await removed,'Rowan');
-    assert.match((await request(returning,'room:join',{code:room.code,nickname:'Casey'})).error,/removed/);
-    assert.equal((await request(returning,'room:create',{nickname:'Casey'})).admin,false);
+    assert.match((await request(later,'room:join',{code:room.code,nickname:'Visitor'})).error,/removed/);
+    assert.equal((await request(later,'room:create',{nickname:'Visitor'})).admin,false);
 });
 
 test('room placements keep their form and enforce ownership across gifts and reconnects', async t => {

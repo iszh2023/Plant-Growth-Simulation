@@ -34,6 +34,7 @@ class CityAdmin {
         this.toolbar.innerHTML='<strong>Admin mode</strong><button type="button" data-admin="drag" aria-pressed="false">Drag objects</button>'+
             '<button type="button" data-admin="player" aria-pressed="false">Move player</button><button type="button" data-admin="gate">Open gates</button>'+
             '<button type="button" data-admin="control">Control player</button>'+
+            '<button type="button" data-admin="remove" hidden>Remove player</button>'+
             '<form class="admin-clock"><label for="admin-time">World time</label>'+
             '<input id="admin-time" type="text" maxlength="5" placeholder="h:mm" required>'+
             '<select aria-label="AM or PM"><option>AM</option><option>PM</option></select><button type="submit">Set time</button></form>'+
@@ -70,13 +71,14 @@ class CityAdmin {
             for(const house of this.city.surface.buildings.houses)house.door.open=true;
             this.say('The garden gate and neighborhood doors are open.');
         };
-        this.toolbar.querySelector('[data-admin=control]').onclick=()=>{
+        for(const action of ['control','remove'])this.toolbar.querySelector('[data-admin='+action+']').onclick=()=>{
             const multiplayer=this.n.menus.multiplayer;
             if(!multiplayer?.room){this.say('Join a multiplayer room first.');return;}
-            if(!multiplayer.play.canControl){this.say('The room host can control players.');return;}
+            if(!multiplayer.play.canModerate){this.say('The room host can '+action+' players.');return;}
             this.toolbar.hidden=true;this.setDragMode(null);
             multiplayer.openPanel();
-            multiplayer.dialog.querySelector('[aria-label="Player to control"]')?.focus();
+            const select=multiplayer.dialog.querySelector('[aria-label="Player to '+action+'"]');
+            (select?.disabled?select.form:select)?.focus();
         };
         this.toolbar.querySelector('.admin-clock').onsubmit=event=>{
             event.preventDefault();
@@ -137,6 +139,7 @@ class CityAdmin {
 
     refreshToolbar() {
         this.toolbar.querySelector('[aria-label="Wallet in coins"]').value=this.market.balanceCents/100;
+        this.toolbar.querySelector('[data-admin=remove]').hidden=!this.n.menus.multiplayer?.room;
         const now=performance.now(),at=this.city.atmosphere;
         const seconds=this.n.menus.multiplayer?.roomSeconds(now)??(now-at.startedAt)/1000;
         const minutes=WorldClock.minutesAt(seconds),hour=Math.floor(minutes/60);

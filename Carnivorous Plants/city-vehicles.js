@@ -460,8 +460,8 @@ class CityDriving {
     lightPeriod() {
         const elapsed=this.city.atmosphere.state?.seconds??0;
         const minute=WorldClock.minutesAt(elapsed),day=Math.floor(elapsed/WorldClock.cycleSeconds);
-        if(minute>=20*60||minute<7*60+30)return day*2+1;
-        return day*2+(minute<WorldClock.startMinutes?2:0);
+        const night=minute>=20*60||minute<WorldClock.startMinutes;
+        return day*2+Number(night);
     }
 
     lightsOn(car=this.car,period=this.lightPeriod()) {

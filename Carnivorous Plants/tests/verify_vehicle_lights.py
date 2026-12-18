@@ -87,17 +87,17 @@ with sync_playwright() as playwright:
     print("PASS the garage button switches the actual car and preview without a purchase", flush=True)
 
     assert page.evaluate("""() => {
-        const clock=minute=>{
-            a.atmosphere.update(false,false,false,WorldClock.atTime(0,minute));
+        const clock=(minute,day=0)=>{
+            a.atmosphere.update(false,false,false,WorldClock.atTime(day*WorldClock.cycleSeconds,minute));
             d.updateLights('surface');
             return d.car.lamps.on;
         };
         d.car.lamps.override=null;
-        const boundaries=[1199,1200,0,449,450,479].map(clock);
-        if(boundaries.join(',')!=='false,true,true,true,false,false')return false;
-        clock(1240);d.toggleLights();
-        return !clock(1420)&&!clock(4)&&!clock(450)&&clock(1200);
+        const boundaries=[1199,1200,0,449,450,479].map(minute=>clock(minute));
+        if(boundaries.join(',')!=='false,true,true,true,true,true'||clock(480,1))return false;
+        clock(1240,1);d.toggleLights();
+        return !clock(1420,1)&&!clock(4,1)&&!clock(479,1)&&!clock(480,2)&&clock(1200,2);
     }""")
     assert not errors, errors
-    print("PASS lights turn on at 8:00 PM and off at 7:30 AM, including after a manual override", flush=True)
+    print("PASS lights turn on at 8:00 PM and off at 8:00 AM, including after a manual override", flush=True)
     browser.close()

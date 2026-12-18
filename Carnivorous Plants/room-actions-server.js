@@ -157,7 +157,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
     socket.on('room:admin-remove', (id, callback) => {
         if (typeof callback !== 'function') return;
         const member = target(id), peer = member && io.sockets.sockets.get(id);
-        if (!admin() || !peer) return callback(false);
+        if (!admin() || !peer || member.admin) return callback(false);
         current().removed.add(peer.data.memberKey);
         leave(peer);
         peer.emit('room:removed', nicknameOf(player()));

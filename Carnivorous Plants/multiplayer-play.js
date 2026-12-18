@@ -16,7 +16,7 @@ class CityMultiplayerPlay {
 
     get open() { return !this.chatForm.hidden; }
     get controlsPlayer() { return Boolean(this.controlledBy || this.controlling); }
-    get canControl() { return Boolean(this.mp.room && this.mp.hostId === this.socket.id && this.mp.admin); }
+    get canModerate() { return Boolean(this.mp.room && this.mp.hostId === this.socket.id && this.mp.admin); }
     get viewedPlayer() { return this.mp.peers.get(this.controlling?.id)?.state; }
 
     makeUI() {
@@ -227,7 +227,8 @@ class CityMultiplayerPlay {
         if (!this.adminPanel) return;
         const host = this.mp.room && this.socket.id === this.mp.hostId;
         this.adminPanel.hidden = !host;
-        const selected = this.adminPanel.querySelector('select')?.value;
+        const selected = this.adminPanel.querySelector('[aria-label="Player to control"]')?.value;
+        const selectedForRemoval = this.adminPanel.querySelector('[aria-label="Player to remove"]')?.value;
         this.adminPanel.replaceChildren();
         if (!host) return;
         const title = document.createElement('h3');
@@ -268,12 +269,39 @@ class CityMultiplayerPlay {
         if ([...selection.options].some(option => option.value === selected)) selection.value = selected;
         control.disabled = selection.disabled = !selection.options.length;
         this.adminPanel.append(picker);
-        for (const peer of this.mp.peers.values()) {
-            const row = document.createElement('div'), name = document.createElement('span');
-            row.className = 'multiplayer-inline';name.textContent = peer.nickname;
-            row.append(name, button('Remove ' + peer.nickname, 'room:admin-remove', peer.id));
-            this.adminPanel.append(row);
+
+        const candidates = [...this.mp.peers.values()].filter(peer => !peer.admin);
+        const removalPicker = document.createElement('form');
+        removalPicker.className = 'multiplayer-inline';
+        removalPicker.tabIndex = -1;
+        const removal = document.createElement('select');
+        removal.setAttribute('aria-label', 'Player to remove');
+        let prompt = 'Choose a player';
+        if (!candidates.length) {
+            prompt = this.mp.peers.size ? 'No non-admin players to remove' : 'Wait until a player joins';
         }
+        const placeholder = new Option(prompt, '');
+        placeholder.disabled = true;
+        removal.add(placeholder);
+        for (const peer of candidates) removal.add(new Option(peer.nickname, peer.id));
+        removal.value = candidates.some(peer => peer.id === selectedForRemoval) ? selectedForRemoval : '';
+        removal.disabled = !candidates.length;
+        const remove = document.createElement('button');
+        remove.textContent = 'Remove player';
+        remove.disabled = !removal.value;
+        removal.onchange = () => { remove.disabled = !removal.value; };
+        removalPicker.onsubmit = event => {
+            event.preventDefault();
+            if (!removal.value) return;
+            const name = removal.selectedOptions[0].textContent;
+            remove.disabled = true;
+            this.socket.timeout(3000).emit('room:admin-remove', removal.value, (error, allowed) => {
+                this.mp.status.textContent = !error && allowed ? name + ' was removed.' : 'Could not remove that player.';
+                remove.disabled = !removal.value;
+            });
+        };
+        removalPicker.append(removal, remove);
+        this.adminPanel.append(removalPicker);
     }
 
     chatMessage({id, nickname, text}) {

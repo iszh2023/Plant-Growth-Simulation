@@ -2,7 +2,7 @@
 import os
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:3000").rstrip("/") + "/"
 INIT = """
@@ -438,11 +438,21 @@ with sync_playwright() as playwright:
     nameplate = "[...activeNurseryGame.multiplayer.peers.values()][0].label.material.map.image.nameplate"
     assert host.evaluate(nameplate) == {"text": "Casey", "color": "#f8f1dd"}
     assert friend.evaluate(nameplate) == {"text": "Rowan · Admin", "color": "#ff7777"}
+    host.locator("#game-admin-btn").click()
+    host.locator(".admin-toolbar").get_by_role("button", name="Remove player", exact=True).click()
+    moderation = host.get_by_role("dialog", name="Multiplayer")
+    removal_picker = moderation.get_by_label("Player to remove")
+    expect(removal_picker).to_be_focused()
+    expect(removal_picker.locator("option")).to_have_text(["Choose a player", "Casey"])
+    removal_picker.select_option(label="Casey")
     friend.locator("#game-admin-btn").click()
     friend.get_by_label("Type code here").fill(friend.evaluate("CityAdmin.dateCode()"))
     friend.get_by_role("button", name="Unlock", exact=True).click()
     host.wait_for_function(nameplate + ".text === 'Casey · Admin'")
     assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
+    expect(removal_picker.locator("option")).to_have_text(["No non-admin players to remove"])
+    expect(removal_picker).to_be_disabled()
+    moderation.get_by_role("button", name="Close multiplayer").click()
     friend.get_by_role("button", name="Turn off", exact=True).click()
     assert friend.evaluate("activeNurseryGame.teleport('plaza') === null")
     host.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].state?.layer === 'lower'")
@@ -459,9 +469,28 @@ with sync_playwright() as playwright:
     friend.wait_for_function("!activeNurseryGame.multiplayer.play.controlledBy")
     host.wait_for_function("!activeNurseryGame.multiplayer.play.controlling && lastRenderedCamera===activeNurseryGame.camera")
     assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
-    host.keyboard.press("j")
-    host.get_by_role("button", name="Remove Casey").click()
+    host.locator("#game-admin-btn").click()
+    host.locator(".admin-toolbar").get_by_role("button", name="Remove player", exact=True).click()
+    host.evaluate("""async code => {
+        const visitor = io({forceNew:true, auth:{session:crypto.randomUUID()}});
+        visitor.once('room:removed', name => {
+            window.removedBy = name;
+            visitor.disconnect();
+        });
+        const joined = await visitor.timeout(5000).emitWithAck('room:join', {code, nickname:'Visitor'});
+        if (joined.error) throw new Error(joined.error);
+    }""", code)
+    expect(removal_picker.locator("option")).to_have_text(["Choose a player", "Visitor"])
+    removal_picker.select_option(label="Visitor")
+    moderation.get_by_role("button", name="Remove player", exact=True).click()
+    host.wait_for_function("window.removedBy === 'Rowan'")
+    moderation.get_by_text("Visitor was removed.", exact=True).wait_for()
+    assert friend.evaluate("activeNurseryGame.multiplayer.room.code") == code
+    friend.keyboard.press("j")
+    friend.get_by_role("button", name="Leave server", exact=True).click()
     friend.wait_for_function("!activeNurseryGame.multiplayer.room")
+    expect(removal_picker.locator("option")).to_have_text(["Wait until a player joins"])
+    expect(removal_picker).to_be_disabled()
     assert not errors,errors
-    print("PASS the hidden admin rejection restores both views, and room moderation still works", flush=True)
+    print("PASS the hidden admin rejection restores both views, and removal lists only eligible players", flush=True)
     browser.close()
