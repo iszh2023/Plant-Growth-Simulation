@@ -5,6 +5,7 @@ class CityMultiplayerPlay {
         this.n = this.game.city.neighborhood;
         this.socket = multiplayer.socket;
         this.keys = new Set();
+        this.look = new THREE.Vector2();
         this.gifts = new Set();
         this.impacts = [];
         this.seenImpacts = new Set();
@@ -15,6 +16,8 @@ class CityMultiplayerPlay {
 
     get open() { return !this.chatForm.hidden; }
     get controlsPlayer() { return Boolean(this.controlledBy || this.controlling); }
+    get canControl() { return Boolean(this.mp.room && this.mp.hostId === this.socket.id && this.mp.admin); }
+    get viewedPlayer() { return this.mp.peers.get(this.controlling?.id)?.state; }
 
     makeUI() {
         const hud = document.createElement('div');
@@ -41,18 +44,35 @@ class CityMultiplayerPlay {
         };
         window.addEventListener('keydown', event => this.keyDown(event), true);
         window.addEventListener('keyup', event => {
-            if (this.controlling || this.controlledBy) {
-                this.keys.delete(event.code);
-                if (this.controlledBy) event.stopImmediatePropagation();
-            }
+            if (this.replayingKey || !this.controlsPlayer) return;
+            if (this.controlling && this.keys.delete(event.code)) this.sendKey(event.code, false);
+            event.stopImmediatePropagation();
         }, true);
-        window.addEventListener('blur', () => this.keys.clear());
+        window.addEventListener('mousemove', event => {
+            if (!this.controlling || !this.mp.controls.isLocked) return;
+            event.stopImmediatePropagation();
+            this.look.x -= (event.movementX || 0) * .002;
+            this.look.y -= (event.movementY || 0) * .002;
+        }, true);
+        window.addEventListener('blur', () => this.releaseKeys());
+        this.mp.controls.addEventListener('unlock', () => this.releaseKeys());
     }
 
     keyDown(event) {
-        if (this.controlledBy) {
+        if (this.replayingKey) return;
+        if (this.controlsPlayer) {
             event.preventDefault();
             event.stopImmediatePropagation();
+            if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (this.controlledBy) {
+                if (event.code === 'KeyY' && this.mp.admin) this.socket.emit('room:admin-reject', () => {});
+                return;
+            }
+            if (event.code === 'KeyX') this.requestControl(null);
+            else if (RoomControlKeys.has(event.code) && !this.keys.has(event.code)) {
+                this.keys.add(event.code);
+                this.sendKey(event.code, true, event.shiftKey);
+            }
             return;
         }
         if (this.open && event.code === 'Escape') {
@@ -62,10 +82,7 @@ class CityMultiplayerPlay {
         }
         if (!this.mp.room || this.game.paused || this.game.menus.blocking ||
             event.target.matches?.('input, textarea, select') || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (this.controlling && ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'].includes(event.code)) {
-            event.preventDefault();event.stopImmediatePropagation();
-            this.keys.add(event.code);
-        } else if (!event.repeat && ['Slash','Backslash','KeyX'].includes(event.code)) {
+        if (!event.repeat && ['Slash','Backslash','KeyX'].includes(event.code)) {
             event.preventDefault();event.stopImmediatePropagation();
             if (event.code === 'KeyX') this.sendGift();
             else {
@@ -76,6 +93,26 @@ class CityMultiplayerPlay {
                 this.chatInput.focus();
             }
         }
+    }
+
+    sendKey(code, down, shift = false) {
+        this.socket.emit('room:admin-key', { code, down, shift });
+    }
+
+    releaseKeys() {
+        if (this.controlling && this.socket.connected) for (const code of this.keys) this.sendKey(code, false);
+        this.keys.clear();
+        this.look.set(0, 0);
+    }
+
+    replayKey({code, down, shift}) {
+        if (!this.controlledBy || !RoomControlKeys.has(code)) return;
+        const type = down ? 'keydown' : 'keyup';
+        const key = code.startsWith('Key') ? code.slice(3).toLowerCase() : code === 'Space' ? ' ' : code;
+        this.replayingKey = true;
+        try {
+            document.dispatchEvent(new KeyboardEvent(type, {code, key, shiftKey: shift, bubbles: true, cancelable: true}));
+        } finally { this.replayingKey = false; }
     }
 
     close(relock = false) {
@@ -94,29 +131,41 @@ class CityMultiplayerPlay {
             this.renderAdmin();
         });
         this.socket.on('room:control', host => {
+            if (host) this.wasLocked = this.mp.controls.isLocked;
             this.controlledBy = host;
-            this.input = null;
             this.mp.stopMovement();
             if (host) {
                 this.close();
+                this.n.admin.setDragMode(null);
+                this.n.admin.toolbar.hidden = true;
                 this.game.menus.hide();
                 this.mp.controls.unlock();
-                if (this.n.driving.driving) this.n.driving.exit();
-            }
+            } else if (this.wasLocked && !this.game.paused) this.mp.controls.lock();
             this.updateControlBanner();
         });
         this.socket.on('room:controlling', peer => {
             this.controlling = peer;
-            this.controlJump = false;
-            this.keys.clear();
+            this.releaseKeys();
+            this.spectator = peer ? this.game.camera.clone(false) : null;
+            this.spectatorLayer = null;
             this.mp.stopMovement();
             this.updateControlBanner();
             this.renderAdmin();
-            if (peer) this.mp.close(false);
+            if (peer) {
+                this.n.admin.setDragMode(null);
+                this.n.admin.toolbar.hidden = true;
+                this.mp.close(false);
+                this.mp.controls.lock();
+            }
         });
-        this.socket.on('room:input', value => {
-            if (this.controlledBy) this.input = {...value, at: performance.now()};
+        this.socket.on('room:input', ({yaw,pitch}) => {
+            if (!this.controlledBy || this.game.paused || this.game.menus.blocking) return;
+            const rotation = this.game.camera.rotation;
+            rotation.reorder('YXZ');
+            rotation.y += yaw;
+            rotation.x = THREE.MathUtils.clamp(rotation.x + pitch, -Math.PI / 2, Math.PI / 2);
         });
+        this.socket.on('room:key', value => this.replayKey(value));
         this.socket.on('room:removed', nickname => {
             this.mp.leaveRoom(false);
             this.game.city.notice('Removed from the server', nickname + ' removed you from the room.', 6000);
@@ -128,8 +177,9 @@ class CityMultiplayerPlay {
 
     clearRoom() {
         this.close();
-        this.controlledBy = this.controlling = this.input = null;
-        this.keys.clear();
+        if (this.controlsPlayer) this.mp.stopMovement();
+        this.controlledBy = this.controlling = this.spectator = null;
+        this.releaseKeys();
         this.impacts.length = 0;
         this.seenImpacts.clear();
         this.updateControlBanner();
@@ -141,13 +191,43 @@ class CityMultiplayerPlay {
         this.controlBanner.classList.toggle('is-spectating', Boolean(this.controlledBy));
         this.controlBanner.textContent = this.controlledBy ?
             'admin: ' + this.controlledBy.nickname + ' is controlling you. loser! lol 😝' :
-            this.controlling ? 'Controlling ' + this.controlling.nickname + ' · WASD to move, Space to jump, J for room controls' : '';
+            this.controlling ? 'Controlling ' + this.controlling.nickname + ' · X to return to your view' : '';
+    }
+
+    requestControl(id) {
+        this.socket.timeout(3000).emit('room:admin-control', id, (error, allowed) => {
+            if (error || !allowed) {
+                const text = id === null ? 'Could not release the player.' : 'That player is unavailable.';
+                this.mp.status.textContent = text;
+                if (id === null) this.game.city.notice('Room admin', text);
+            }
+        });
+    }
+
+    viewCamera(dt) {
+        const state = this.viewedPlayer;
+        if (!state || !this.spectator) return null;
+        const {position, rotation} = state.view || {};
+        const camera = this.spectator;
+        const target = new THREE.Vector3().fromArray(position || state.position);
+        if (!position) target.y += state.crouched ? 1.2 : 2;
+        const orientation = rotation ? new THREE.Quaternion().fromArray(rotation) :
+            new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI + state.heading);
+        const blend = this.spectatorLayer !== state.layer || camera.position.distanceToSquared(target)>64 ?
+            1 : 1 - Math.exp(-20 * dt);
+        camera.position.lerp(target, blend);
+        camera.quaternion.slerp(orientation, blend);
+        camera.projectionMatrix.copy(this.game.camera.projectionMatrix);
+        camera.projectionMatrixInverse.copy(this.game.camera.projectionMatrixInverse);
+        this.spectatorLayer = state.layer;
+        return camera;
     }
 
     renderAdmin() {
         if (!this.adminPanel) return;
         const host = this.mp.room && this.socket.id === this.mp.hostId;
         this.adminPanel.hidden = !host;
+        const selected = this.adminPanel.querySelector('select')?.value;
         this.adminPanel.replaceChildren();
         if (!host) return;
         const title = document.createElement('h3');
@@ -169,11 +249,29 @@ class CityMultiplayerPlay {
             return;
         }
         if (this.controlling) this.adminPanel.append(button('Release player', 'room:admin-control', null));
+        const picker = document.createElement('form');
+        picker.className = 'multiplayer-inline';
+        const selection = document.createElement('select');
+        selection.setAttribute('aria-label', 'Player to control');
+        const control = document.createElement('button');
+        control.textContent = 'Control player';
+        picker.append(selection, control);
+        picker.onsubmit = event => {
+            event.preventDefault();
+            if (selection.value) this.requestControl(selection.value);
+        };
+        for (const peer of this.mp.peers.values()) {
+            const option = document.createElement('option');
+            option.value = peer.id;option.textContent = peer.nickname;
+            selection.append(option);
+        }
+        if ([...selection.options].some(option => option.value === selected)) selection.value = selected;
+        control.disabled = selection.disabled = !selection.options.length;
+        this.adminPanel.append(picker);
         for (const peer of this.mp.peers.values()) {
             const row = document.createElement('div'), name = document.createElement('span');
             row.className = 'multiplayer-inline';name.textContent = peer.nickname;
-            row.append(name, button('Control ' + peer.nickname, 'room:admin-control', peer.id),
-                button('Remove ' + peer.nickname, 'room:admin-remove', peer.id));
+            row.append(name, button('Remove ' + peer.nickname, 'room:admin-remove', peer.id));
             this.adminPanel.append(row);
         }
     }
@@ -523,15 +621,10 @@ class CityMultiplayerPlay {
     }
 
     update(layer, now) {
-        if (this.controlling && now >= (this.nextControl||0)) {
-            this.nextControl=now+80;
-            const has=(...keys)=>Number(keys.some(key=>this.keys.has(key)));
-            const direction=this.game.camera.getWorldDirection(new THREE.Vector3());
-            this.socket.volatile.emit('room:admin-input',{
-                forward:has('KeyW','ArrowUp')-has('KeyS','ArrowDown'),
-                right:has('KeyD','ArrowRight')-has('KeyA','ArrowLeft'),
-                heading:Math.atan2(direction.x,direction.z),jump:Boolean(has('Space'))
-            });
+        if (this.controlling && this.look.lengthSq() && now >= (this.nextControl||0)) {
+            this.nextControl=now+50;
+            this.socket.emit('room:admin-input', { yaw: this.look.x, pitch: this.look.y });
+            this.look.set(0, 0);
         }
         const origin=this.game.camera.position;
         this.impacts=this.impacts.filter(effect=>{

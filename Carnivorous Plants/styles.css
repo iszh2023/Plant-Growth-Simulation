@@ -1827,12 +1827,15 @@ body:not(.game-active) {
     background:#15322fec;color:#efe9d8;border:1px solid #88a88f;border-radius:9px;font:600 .80rem system-ui,sans-serif;
     pointer-events:none;
 }
-.admin-toolbar :is(button,input){pointer-events:auto;}
+.admin-toolbar :is(button,input,select){pointer-events:auto;}
 .admin-toolbar button[aria-pressed="true"]{background:#dce8c5;color:#18352c;}
 #three-canvas.admin-dragging{touch-action:none;}
 .admin-toolbar strong{display:block;margin-bottom:6px;color:#efd59d;}
 .admin-toolbar button{padding:5px 8px;margin:2px;border:1px solid #668a78;border-radius:5px;background:#294f43;color:#fff0db;cursor:pointer;}
 .admin-toolbar input{width:77px;margin:4px 4px;padding:3px;border:1px solid #809886;border-radius:4px;}
+.admin-clock{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+.admin-clock select,.city-multiplayer-panel select{font:inherit;padding:4px;border:1px solid #809886;border-radius:4px;}
+.admin-clock input{width:55px;}
 .admin-jump{display:grid;grid-template-columns:1fr auto;gap:3px 7px;align-items:center;margin:6px 2px 2px;}
 .admin-jump output{color:#efd59d;justify-self:end;margin-right:3px;}
 .admin-jump input[type=range]{width:100%;margin:0;padding:0;accent-color:#dcc283;}

@@ -9,7 +9,7 @@ class WorldAtmosphere {
         this.shaftRim = shaftRim;
         this.shaft = shaft;
         this.startedAt = performance.now();
-        this.halfCycleSeconds = 300;
+        this.halfCycleSeconds = WorldClock.cycleSeconds / 2;
         this.transitionSeconds = 10;
         this.flashlightEnabled = false;
         this.status = document.getElementById('atmosphere-status');
@@ -120,14 +120,14 @@ class WorldAtmosphere {
         this.flashlightEnabled = !this.flashlightEnabled;
     }
 
-    update(underground, falling = false, ocean = false, roomSeconds = null) {
+    update(underground, falling = false, ocean = false, roomSeconds = null, viewPosition = this.camera.position) {
         const seconds = roomSeconds ?? (performance.now() - this.startedAt) / 1000;
         const state = this.stateAt(seconds);
         const daylight = state.daylight;
-        const backup=underground&&!ocean&&this.backup?.inside(this.camera.position);
+        const backup=underground&&!ocean&&this.backup?.inside(viewPosition);
         this.state = state;
         const day = state.dayIndex + 1;
-        const minutes = Math.floor((480 + seconds / state.cycleSeconds * 1440) % 1440);
+        const minutes = WorldClock.minutesAt(seconds);
         const hour = Math.floor(minutes / 60);
         const clockText = 'Day ' + day + ' - ' + (hour % 12 || 12) + ':' + String(minutes % 60).padStart(2,'0') + (hour < 12 ? ' AM' : ' PM');
         document.getElementById('current-time').textContent = clockText;
@@ -164,7 +164,7 @@ class WorldAtmosphere {
         this.rippleTexture.offset.set(Math.sin(seconds * 0.035) * 0.025, seconds * 0.008 % 1);
 
         const inside = Boolean(this.garden.insideGreenhouse);
-        const jungleMist = underground && !falling && this.jungle ? this.jungle.fogAmount(this.camera.position) : 0;
+        const jungleMist = underground && !falling && this.jungle ? this.jungle.fogAmount(viewPosition) : 0;
         if (underground) {
             this.scene.background.copy(this.colors.lowerSky);
             this.scene.fog.color.copy(this.colors.lowerFog);

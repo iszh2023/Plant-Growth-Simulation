@@ -195,6 +195,10 @@ class OceanLayer {
         this.root.visible=true;
     }
 
+    applyWaterAtmosphere() {
+        this.scene.background.setHex(0x286f83);this.scene.fog.color.setHex(0x387e8e);this.scene.fog.near=7;this.scene.fog.far=62;
+    }
+
     updateEnvironment() {
         this.hud.hidden=!this.active;
         if(!this.active) {
@@ -203,7 +207,7 @@ class OceanLayer {
             if(near)this.hud.textContent='ROCK TUNNEL · Walk into the black arch to discover the ocean below';
             return;
         }
-        this.scene.background.setHex(0x286f83);this.scene.fog.color.setHex(0x387e8e);this.scene.fog.near=7;this.scene.fog.far=62;
+        this.applyWaterAtmosphere();
         const depth=Math.max(0,this.topY-this.camera.position.y-1.7);
         const driving=this.market.city?.neighborhood?.driving.driving;
         const text=driving?'OCEAN · Look + WASD to hover · White roof portal returns to the lake · Depth '+depth.toFixed(1)+' m':

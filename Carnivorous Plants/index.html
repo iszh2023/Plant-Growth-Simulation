@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=shared-play-1">
+    <link rel="stylesheet" href="styles.css?v=admin-controls-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -28,10 +28,11 @@
     <script src="nursery-propagation.js?v=city-life-1"></script>
     <script src="jungle-tiger.js?v=reef-impact-1"></script>
     <script src="lower-collectibles.js?v=bog-travel-1"></script>
-    <script src="world-atmosphere.js?v=multiplayer-1"></script>
+    <script src="world-clock.js"></script>
+    <script src="world-atmosphere.js?v=admin-controls-1"></script>
     <script src="plant-lifecycle.js?v=private-nursery-1"></script>
     <script src="ocean-life.js?v=reef-impact-1"></script>
-    <script src="ocean-layer.js?v=public-item-contact-1"></script>
+    <script src="ocean-layer.js?v=admin-controls-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
     <script src="field-guide.js?v=reef-impact-1"></script>
     <script src="exploration-menus.js?v=multiplayer-1"></script>
@@ -53,7 +54,7 @@
     <script src="city-vehicles.js?v=shared-play-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin-code.js?v=room-badges-1"></script>
-    <script src="city-admin.js?v=room-badges-1"></script>
+    <script src="city-admin.js?v=admin-controls-1"></script>
     <script src="city-garage.js?v=shared-play-1"></script>
     <script src="city-streets.js?v=reef-impact-1"></script>
     <script src="food-models.js?v=reef-impact-1"></script>
@@ -1160,6 +1161,7 @@
                 // FIXED KEYBOARD CONTROLS
                 document.addEventListener('keydown', (e) => {
                     console.log('🔥 KEY PRESSED:', e.code, 'Mouse locked:', isLocked);
+                    const inputActive=isLocked||Boolean(multiplayer?.play.controlledBy);
                     
                     if (window.activeNurseryGame?.paused || explorationMenus.blocking) return;
                     if(neighborhood.encounters.push&&e.code!=='Escape')return;
@@ -1181,12 +1183,12 @@
                     }
                     if(surfaceCity.adventure.queue&&e.code==='KeyE'&&!e.repeat){surfaceCity.adventure.leave();return;}
                     if(neighborhood.driving.driving){
-                        if(isLocked)neighborhood.driving.keyDown(e,controls);
+                        if(inputActive)neighborhood.driving.keyDown(e,controls);
                         return;
                     }
                     if(e.code==='Space'&&ocean.returnKeyHeld){e.preventDefault();return;}
                     if(ocean.active&&e.code==='Space'){ocean.keyDown(e);return;}
-                    if (!isLocked) return;
+                    if (!inputActive) return;
                     if(terraceWater.active){
                         if(e.code==='KeyQ'&&!e.repeat)neighborhood.encounters.batKey();
                         else if(e.code==='KeyF'&&!e.repeat)atmosphere.toggleFlashlight();
@@ -1385,7 +1387,7 @@
                     if(e.code==='KeyD'&&dropPressedAt!==null){
                         const tap=performance.now()-dropPressedAt<215;
                         dropPressedAt=null;
-                        if(tap&&isLocked&&!explorationMenus.blocking&&!isFallingThroughLake&&!isDead&&
+                        if(tap&&(isLocked||multiplayer?.play.controlledBy)&&!explorationMenus.blocking&&!isFallingThroughLake&&!isDead&&
                             !jungleTiger.blocksPlayer&&!neighborhood.driving.driving)neighborhood.drops.drop();
                     }
                     ocean.keys.delete(e.code);terraceWater.keys.delete(e.code);neighborhood.driving.keys.delete(e.code);
@@ -1531,37 +1533,40 @@
                 }
                 let previousFrameAt = performance.now();
                 let nextLifecycleAt=0;
-                let multiplayer=null,controlJumpHeld=false;
+                let multiplayer=null;
+                function renderView(dt, now) {
+                    const play=multiplayer?.play,view=play?.viewCamera(dt);
+                    if(!view){renderer.render(scene,camera);return;}
+                    const layer=play.spectatorLayer,underwater=layer==='ocean',below=layer==='lower';
+                    const visibility=new Map();
+                    const show=(object,visible)=>{
+                        visibility.set(object,object.visible);
+                        object.visible=visible;
+                    };
+                    show(surfaceWorld,layer==='surface');
+                    show(caveCeiling,below);
+                    show(ocean.root,underwater);
+                    for(const root of [hiddenPlot,lowerMarket.root,lowerJungle.root,lowerMarket.backup.stairs,neighborhood.driving.lowerRoot]){
+                        if(root!==caveCeiling)show(root,below);
+                    }
+                    try {
+                        if(layer==='surface')surfaceCity.update(0,view);
+                        if(!underwater)groundCover.update(below,view.position,now);
+                        atmosphere.update(below||underwater,false,underwater,multiplayer.roomSeconds(now),view.position);
+                        if(underwater)ocean.applyWaterAtmosphere();
+                        renderer.render(scene,view);
+                    } finally {
+                        for(const [object,visible] of visibility)object.visible=visible;
+                    }
+                }
                 // ENHANCED ANIMATION LOOP
                 function animate() {
                     requestAnimationFrame(animate);
                     if (window.activeNurseryGame?.paused) { previousFrameAt = performance.now(); return; }
                     const frameAt = performance.now();
                     const roomPlay=multiplayer?.play,beingControlled=Boolean(roomPlay?.controlledBy);
-                    const canSteer=isLocked||beingControlled;
-                    if(beingControlled){
-                        const input=frameAt-(roomPlay.input?.at??-Infinity)<270?roomPlay.input:null;
-                        moveForward=(input?.forward??0)>0;
-                        moveBackward=(input?.forward??0)<0;
-                        moveRight=(input?.right??0)>0;
-                        moveLeft=(input?.right??0)<0;
-                        if(input){
-                            camera.rotation.set(0,Math.PI+input.heading,0,'YXZ');
-                            if(input.jump&&!controlJumpHeld&&!isJumping&&!ocean.active&&!terraceWater.active&&
-                                camera.position.y-getGroundLevel()<.12){
-                                isJumping=true;playerVelocity.y=.6;
-                                maxFallHeight=jumpLaunchY=camera.position.y;
-                            }
-                        }
-                        controlJumpHeld=Boolean(input?.jump);
-                        const swim=neighborhood.driving.driving?neighborhood.driving:ocean.active?ocean:terraceWater.active?terraceWater:null;
-                        if(swim){
-                            swim.keys.clear();
-                            for(const [pressed,key] of [[moveForward,'KeyW'],[moveBackward,'KeyS'],[moveRight,'KeyD'],[moveLeft,'KeyA']])
-                                if(pressed)swim.keys.add(key);
-                        }
-                    }else if(controlJumpHeld)controlJumpHeld=false;
-                    if(!isLocked||explorationMenus.blocking)dropPressedAt=null;
+                    const canSteer=beingControlled||isLocked&&!roomPlay?.controlling;
+                    if(!canSteer||explorationMenus.blocking)dropPressedAt=null;
                     if(dropPressedAt!==null&&frameAt-dropPressedAt>=215){
                         if(ocean.active)ocean.keys.add('KeyD');else moveRight=true;
                     }
@@ -1584,7 +1589,7 @@
                     groundCover.update(isBelowLake, camera.position, frameAt);
                     const frameStartPosition = camera.position.clone();
                     const tigerWasBlocking = jungleTiger.blocksPlayer;
-                    jungleTiger.update(isBelowLake && !ocean.active && !isFallingThroughLake && !isDead && !neighborhood.driving.driving, isLocked, frameAt, isCrouching);
+                    jungleTiger.update(isBelowLake && !ocean.active && !isFallingThroughLake && !isDead && !neighborhood.driving.driving, canSteer, frameAt, isCrouching);
                     if (jungleTiger.blocksPlayer || tigerWasBlocking) {
                         moveForward = moveBackward = moveLeft = moveRight = false;
                         isJumping = isSprinting = false;
@@ -1656,7 +1661,7 @@
                                 const attemptedPosition=camera.position.clone();
                                 collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight,
                                     multiplayer?.items.solidBoxes('lower',camera.position));
-                                jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,isLocked&&!isDead);
+                                jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,canSteer&&!isDead);
                             }
                             if(!isFallingThroughLake)city.biting.blockSideways(prevPosition,camera.position,eyeHeight);
                             if(!flyMode&&!isBelowLake&&!isFallingThroughLake&&terraceWater.enterAt(prevPosition,camera.position)){
@@ -1695,7 +1700,7 @@
                     ocean.flashlightEnabled=atmosphere.flashlightEnabled;ocean.updateEnvironment();
                     terraceWater.environment(scene);
                     multiplayer?.update(isDead?null:playerLayer(), movementFrameScale/60, frameAt);
-                    renderer.render(scene, camera);
+                    renderView(movementFrameScale/60,frameAt);
                 }
                 
                 const activeGame={
@@ -1761,7 +1766,7 @@
                 } else if(collection) {
                     // Old slots still retain their recorded wallet, day and time.
                     const day=Math.max(1,Number(collection.gameDay)||1),hour=Number(collection.gameHour??8);
-                    atmosphere.startedAt=performance.now()-((day-1)*600+((hour-8+24)%24)/24*600)*1000;
+                    atmosphere.startedAt=performance.now()-WorldClock.atTime((day-1)*WorldClock.cycleSeconds,hour*60)*1000;
                 }
                 loading.check();
                 window.activeNurseryGame=activeGame;
@@ -1774,6 +1779,7 @@
                         position[1]-=layer==='ocean'||terraceWater.active?1.1:isCrouching?1.2:2;
                         return {
                             layer,position,heading:Math.atan2(direction.x,direction.z),crouched:isCrouching,
+                            view:{position:camera.position.toArray(),rotation:camera.quaternion.toArray()},
                             moving:moveForward||moveBackward||moveLeft||moveRight,
                             driving:driving.driving,held:NurseryLayout.privateAt(position)?null:multiplayer.play.describe(),
                             car:{

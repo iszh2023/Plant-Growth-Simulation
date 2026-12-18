@@ -15,6 +15,8 @@ Rooms share player movement, car collisions, bat hits, glass breakage, furniture
 
 Existing local installations with `serve_local.py` can still use that launcher on port 5500 for solo play. Browser collections are saved separately for each site and port.
 
+The room host can choose a player from **Control player** in the admin controls. The game follows that player's camera while the host uses the movement, mouse look, and gameplay keys. Press **X** to return to your own view. **World time** accepts a time with AM or PM and updates the clock for the room. The chosen jump height stays active after the admin controls close.
+
 ## Deploy to Render
 
 Use the repository’s [Render Blueprint](../render.yaml) with the branch that contains the multiplayer build. For a manual **Web Service**, use these settings.

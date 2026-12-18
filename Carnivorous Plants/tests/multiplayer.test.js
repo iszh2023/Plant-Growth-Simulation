@@ -6,6 +6,7 @@ const { test } = require('node:test');
 const { io: client } = require('socket.io-client');
 const { dateCode } = require('../city-admin-code');
 const { createGameServer } = require('../server');
+const WorldClock = require('../world-clock');
 
 const request = (socket, event, ...args) => socket.timeout(2000).emitWithAck(event, ...args);
 
@@ -180,9 +181,10 @@ test('shared actions use room membership, proximity, and host permissions', asyn
         held:{kind:'plant',species:'hamata',biting:true,size:.8},
         car:{layer:'surface',position:[22,0,22],strength:'stock'}});
     guest.emit('player:update',{layer:'surface',position:[2,0,0],heading:0,
+        view:{position:[2,2,0],rotation:[0,0,0,1]},
         car:{layer:'surface',position:[20,0,19],strength:'armored'}});
     assert.equal((await hostState).state.held.biting,true);
-    await guestState;
+    assert.deepEqual((await guestState).state.view,{position:[2,2,0],rotation:[0,0,0,1]});
 
     const punch=receive(guest,'room:combat');
     assert.equal(await request(host,'room:combat',{kind:'player',target:guest.id}),true);
@@ -195,6 +197,12 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     const later=await connect('test-room-later-session-012345');
     const result=await request(later,'room:join',{code:room.code,nickname:'Visitor'});
     assert.equal(result.impacts.length,1);
+    assert.equal(await request(later,'room:admin-time',1350),false);
+    assert.equal(await request(host,'room:admin-time',1440),false);
+    const time=receive(guest,'room:time');
+    assert.equal(await request(host,'room:admin-time',1350),true);
+    assert.equal(WorldClock.minutesAt((await time).elapsed/1000),1350);
+    assert.equal(WorldClock.minutesAt((await request(later,'room:join',{code:room.code,nickname:'Visitor'})).clockElapsed/1000),1350);
 
     const gift=receive(guest,'room:gift-receive');
     let receivedGift;
@@ -208,11 +216,21 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal(await request(host,'room:admin-control',guest.id),true);
     assert.equal((await control).nickname,'Rowan');
     const input=receive(guest,'room:input');
-    host.emit('room:admin-input',{forward:1,right:0,heading:0,jump:true});
-    assert.deepEqual(await input,{forward:1,right:0,heading:0,jump:true});
+    host.emit('room:admin-input',{yaw:.3,pitch:.15});
+    assert.deepEqual(await input,{yaw:.3,pitch:.15});
+    const key=receive(guest,'room:key');
+    host.emit('room:admin-key',{code:'Space',down:true,shift:false});
+    assert.deepEqual(await key,{code:'Space',down:true,shift:false});
+    assert.equal(await request(later,'room:admin-reject'),false);
+    const rejected=receive(host,'room:controlling');
     const released=receive(guest,'room:control');
-    assert.equal(await request(host,'room:admin-control',null),true);
+    assert.equal(await request(guest,'room:admin-reject'),true);
     assert.equal(await released,null);
+    assert.equal(await rejected,null);
+    assert.equal(await request(host,'room:admin-control',guest.id),true);
+    const exited=receive(guest,'room:control');
+    assert.equal(await request(host,'room:admin-control',null),true);
+    assert.equal(await exited,null);
 
     await new Promise(resolve=>setTimeout(resolve,500));
     const driving=receive(guest,'player:update');

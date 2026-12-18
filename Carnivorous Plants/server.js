@@ -17,7 +17,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/multiplayer-play.js?v=private-nursery-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=private-nursery-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=admin-controls-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=admin-controls-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -56,10 +56,17 @@ function normalizeState(value) {
         glass: incomingCar.glass === true
     } : null;
 
+    const viewPosition = point(value.view?.position);
+    const rotation = value.view?.rotation;
+    const view = viewPosition && Array.isArray(rotation) && rotation.length === 4 &&
+        rotation.every(Number.isFinite) && Math.abs(Math.hypot(...rotation) - 1) < .01 &&
+        Math.hypot(...viewPosition.map((axis,index) => axis - position[index])) < 5 ?
+        { position: viewPosition, rotation } : null;
+
     return {
         layer: value.layer, position, heading: angle(value.heading),
         crouched: value.crouched === true, moving: value.moving === true,
-        driving: Boolean(value.driving === true && car && car.layer === value.layer), car,
+        driving: Boolean(value.driving === true && car && car.layer === value.layer), car, view,
         held: NurseryLayout.privateAt(position) ? null : item(value.held)
     };
 }
@@ -150,7 +157,9 @@ function createGameServer() {
         room.players.set(socket.id, player);
         socket.to(room.channel).emit('player:joined', player);
         if (previous !== room && (previous?.public || room.public)) publishPublicRooms();
-        return { room: roomSummary(room), age: Date.now() - room.createdAt, hostId: room.hostId, ownerId,
+        const now = Date.now();
+        return { room: roomSummary(room), age: now - room.createdAt,
+            clockElapsed: now - (room.clockStartedAt ?? room.createdAt), hostId: room.hostId, ownerId,
             admin: player.admin, impacts: room.impacts, items: [...room.items.values()],
             players: [...room.players.values()].filter(peer => peer.id !== socket.id) };
     }
@@ -220,6 +229,7 @@ function createGameServer() {
         socket.on('player:away', () => {
             const room = socket.data.room;
             if (!room) return;
+            if (room.controlled === socket.id || room.hostId === socket.id) release(io, room);
             room.players.get(socket.id).state = null;
             socket.to(room.channel).emit('player:update', { id: socket.id, state: null });
         });

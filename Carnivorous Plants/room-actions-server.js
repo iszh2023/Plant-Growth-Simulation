@@ -2,6 +2,8 @@
 
 const CityAdminCode = require('./city-admin-code');
 const { appearance } = require('./room-items-server');
+const RoomControlKeys = require('./room-control-keys');
+const WorldClock = require('./world-clock');
 
 const SPECIES = new Set(['dionaea','nepenthes','sarracenia','gaya','miranda','hamata','pinguicula','drosera','purpurea','cephalotus','darlingtonia','fern','monstera','palm','bromeliad']);
 const KINDS = new Set(['plant','seeds','bug','tray','tool','food','balloon','suitcase','bat']);
@@ -76,6 +78,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
     const admin = () => current()?.hostId === socket.id && player()?.admin;
     const target = id => typeof id === 'string' && id !== socket.id ? current()?.players.get(id) : null;
     let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0;
+    let keyWindow = 0, keyCount = 0;
     let gifting = false;
 
     function markAdmin(room, member) {
@@ -102,7 +105,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
 
     socket.on('room:admin-control', (id, callback) => {
         if (typeof callback !== 'function') return;
-        if (!admin() || (id !== null && !target(id))) return callback(false);
+        if (!admin() || (id !== null && !target(id)?.state)) return callback(false);
         const room = current();
         release(io, room);
         if (id !== null) {
@@ -113,14 +116,42 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
         callback(true);
     });
 
+    socket.on('room:admin-reject', callback => {
+        if (typeof callback !== 'function') return;
+        const room = current();
+        if (room?.controlled !== socket.id || !player()?.admin) return callback(false);
+        release(io, room);
+        callback(true);
+    });
+
     socket.on('room:admin-input', value => {
         const room = current(), now = Date.now();
-        if (!admin() || !room.controlled || now - lastControl < 45) return;
+        if (!admin() || !room.controlled || now - lastControl < 40 ||
+            !Number.isFinite(value?.yaw) || !Number.isFinite(value?.pitch)) return;
         lastControl = now;
         io.to(room.controlled).emit('room:input', {
-            forward: clamp(value?.forward,-1,1), right: clamp(value?.right,-1,1),
-            heading: clamp(value?.heading,-Math.PI,Math.PI), jump: value?.jump === true
+            yaw: clamp(value.yaw,-Math.PI,Math.PI), pitch: clamp(value.pitch,-Math.PI,Math.PI)
         });
+    });
+
+    socket.on('room:admin-key', value => {
+        const room = current(), now = Date.now();
+        if (!admin() || !room.controlled || !RoomControlKeys.has(value?.code) || typeof value.down !== 'boolean') return;
+        if (now - keyWindow >= 1000) { keyWindow = now; keyCount = 0; }
+        if (++keyCount > 80 && value.down) return;
+        io.to(room.controlled).emit('room:key', { code: value.code, down: value.down, shift: value.shift === true });
+    });
+
+    socket.on('room:admin-time', (minutes, callback) => {
+        if (typeof callback !== 'function') return;
+        const room = current();
+        if (!player()?.admin || room.controlled === socket.id || !Number.isInteger(minutes) || minutes < 0 || minutes >= 1440)
+            return callback(false);
+        const now = Date.now();
+        const seconds = WorldClock.atTime((now - (room.clockStartedAt ?? room.createdAt)) / 1000, minutes);
+        room.clockStartedAt = now - seconds * 1000;
+        io.to(room.channel).emit('room:time', { code: room.code, elapsed: seconds * 1000 });
+        callback(true);
     });
 
     socket.on('room:admin-remove', (id, callback) => {

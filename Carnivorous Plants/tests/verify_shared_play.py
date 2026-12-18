@@ -27,7 +27,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const Renderer = THREE.WebGLRenderer;
     THREE.WebGLRenderer = function (options) {
         const renderer = new Renderer(options);
-        renderer.render = () => {};
+        renderer.render = (_scene, camera) => { window.lastRenderedCamera = camera; };
         return renderer;
     };
 });
@@ -352,28 +352,88 @@ with sync_playwright() as playwright:
     }""")
     print("PASS grown Biting Hamata surfaces support the player", flush=True)
 
-    host.keyboard.press("j")
-    host.get_by_role("button", name="Enable room admin").click()
+    host.locator("#game-admin-btn").click()
+    host.get_by_label("Type code here").fill(host.evaluate("CityAdmin.dateCode()"))
+    host.get_by_role("button", name="Unlock", exact=True).click()
     friend.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].admin")
+    host.get_by_label("World time").fill("11:30")
+    host.get_by_label("AM or PM").select_option("PM")
+    host.get_by_role("button", name="Set time", exact=True).click()
+    for page in (host, friend):
+        page.wait_for_function("""() => {
+            const state=activeNurseryGame.atmosphere.state, minutes=WorldClock.minutesAt(state.seconds);
+            return state.daylight<.05 && minutes>=1410 && minutes<1430;
+        }""")
+    host.get_by_label("World time").fill("10:15")
+    host.get_by_label("AM or PM").select_option("AM")
+    host.get_by_role("button", name="Set time", exact=True).click()
+    for page in (host, friend):
+        page.wait_for_function("""() => {
+            const state=activeNurseryGame.atmosphere.state, minutes=WorldClock.minutesAt(state.seconds);
+            return state.daylight>.95 && minutes>=615 && minutes<635;
+        }""")
+
+    host.get_by_label("Player jump height").fill("4")
+    host.locator("#game-admin-btn").click()
+    assert host.evaluate("activeNurseryGame.city.admin.jumpVelocity > 1")
+    host.locator("#game-admin-btn").click()
+    host.get_by_role("button", name="Turn off", exact=True).click()
+    host.evaluate("""() => {
+        const a=activeNurseryGame;
+        a.city.neighborhood.setPlayerLayer('surface',performance.now());
+        a.camera.position.set(5,2,5);a.camera.lookAt(5,2,16);
+    }""")
+    host.locator("#three-canvas").click(position={"x":370,"y":280})
+    host.keyboard.press("Space")
+    host.wait_for_function("activeNurseryGame.camera.position.y > 9")
+    host.wait_for_function("Math.abs(activeNurseryGame.camera.position.y-2)<.03")
+    print("PASS setting AM or PM updates both room clocks and turning admin mode off keeps the selected jump height", flush=True)
+
     friend.evaluate("""() => {
         const a=activeNurseryGame,n=a.city.neighborhood;
         n.meadow.whiteglass.water.leave();
         n.setPlayerLayer('surface',performance.now());
-        a.camera.position.set(5,2,8);
+        a.camera.position.set(5,2,8);a.camera.lookAt(5,2,18);
     }""")
-    host.evaluate("activeNurseryGame.camera.lookAt(activeNurseryGame.camera.position.clone().add(new THREE.Vector3(0,0,10)))")
-    host.get_by_role("button", name="Control Casey").click()
+    host.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].state?.view?.position[2] === 8")
+    host.locator("#game-admin-btn").click()
+    host.get_by_label("Type code here").fill(host.evaluate("CityAdmin.dateCode()"))
+    host.get_by_role("button", name="Unlock", exact=True).click()
+    host.locator(".admin-toolbar").get_by_role("button", name="Control player", exact=True).click()
+    host.get_by_label("Player to control").select_option(label="Casey")
+    host.get_by_role("dialog", name="Multiplayer").get_by_role("button", name="Control player", exact=True).click()
     friend.get_by_text("admin: Rowan is controlling you. loser! lol 😝", exact=True).wait_for()
+    host.wait_for_function("""() => {
+        const a=activeNurseryGame,view=a.multiplayer.play.spectator;
+        return view && lastRenderedCamera===view && Math.abs(view.position.z-8)<.1 &&
+            Math.abs(a.camera.position.z-5)<.1;
+    }""")
+    friend.keyboard.press("y")
     friend.keyboard.down("w")
-    friend.wait_for_timeout(250)
+    friend.wait_for_timeout(200)
     friend.keyboard.up("w")
-    assert abs(friend.evaluate("activeNurseryGame.camera.position.z")-8)<.2
+    assert friend.evaluate("activeNurseryGame.multiplayer.play.controlledBy && Math.abs(activeNurseryGame.camera.position.z-8)<.2")
     host.keyboard.down("w")
     friend.wait_for_function("activeNurseryGame.camera.position.z > 8.5")
     host.keyboard.up("w")
-    host.keyboard.press("j")
-    host.get_by_role("button", name="Release player").click()
+    host.keyboard.press("Space")
+    friend.wait_for_function("activeNurseryGame.camera.position.y > 3")
+    friend.wait_for_function("Math.abs(activeNurseryGame.camera.position.y-2)<.03")
+    host.keyboard.press("f")
+    friend.wait_for_function("activeNurseryGame.atmosphere.flashlightEnabled")
+    host.evaluate("""() => {
+        const event=new MouseEvent('mousemove',{bubbles:true});
+        Object.defineProperty(event,'movementY',{value:150});
+        document.dispatchEvent(event);
+    }""")
+    friend.wait_for_function("activeNurseryGame.camera.getWorldDirection(new THREE.Vector3()).y < -.2")
+    host.wait_for_function("lastRenderedCamera.getWorldDirection(new THREE.Vector3()).y < -.2")
+    host.keyboard.press("x")
     friend.wait_for_function("!activeNurseryGame.multiplayer.play.controlledBy")
+    host.wait_for_function("!activeNurseryGame.multiplayer.play.controlling && lastRenderedCamera===activeNurseryGame.camera")
+    assert abs(host.evaluate("activeNurseryGame.camera.position.z")-5)<.15
+    print("PASS player picker, live first-person view, movement, mouse look, normal actions, and X returns to your own view", flush=True)
+
     nameplate = "[...activeNurseryGame.multiplayer.peers.values()][0].label.material.map.image.nameplate"
     assert host.evaluate(nameplate) == {"text": "Casey", "color": "#f8f1dd"}
     assert friend.evaluate(nameplate) == {"text": "Rowan · Admin", "color": "#ff7777"}
@@ -383,9 +443,24 @@ with sync_playwright() as playwright:
     host.wait_for_function(nameplate + ".text === 'Casey · Admin'")
     assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
     friend.get_by_role("button", name="Turn off", exact=True).click()
+    assert friend.evaluate("activeNurseryGame.teleport('plaza') === null")
+    host.wait_for_function("[...activeNurseryGame.multiplayer.peers.values()][0].state?.layer === 'lower'")
+    host.keyboard.press("j")
+    host.get_by_label("Player to control").select_option(label="Casey")
+    host.get_by_role("dialog", name="Multiplayer").get_by_role("button", name="Control player", exact=True).click()
+    friend.get_by_text("admin: Rowan is controlling you. loser! lol 😝", exact=True).wait_for()
+    host.wait_for_function("""() => {
+        const {camera,multiplayer}=activeNurseryGame;
+        return multiplayer.play.spectatorLayer==='lower' && lastRenderedCamera.position.y < -10 && camera.position.y>0;
+    }""")
+    assert "reject" not in friend.locator("[data-room-control]").inner_text().lower()
+    friend.keyboard.press("y")
+    friend.wait_for_function("!activeNurseryGame.multiplayer.play.controlledBy")
+    host.wait_for_function("!activeNurseryGame.multiplayer.play.controlling && lastRenderedCamera===activeNurseryGame.camera")
     assert host.evaluate(nameplate) == {"text": "Casey · Admin", "color": "#ff7777"}
+    host.keyboard.press("j")
     host.get_by_role("button", name="Remove Casey").click()
     friend.wait_for_function("!activeNurseryGame.multiplayer.room")
     assert not errors,errors
-    print("PASS red admin names persist after exit from admin mode, and room moderation works", flush=True)
+    print("PASS the hidden admin rejection restores both views, and room moderation still works", flush=True)
     browser.close()

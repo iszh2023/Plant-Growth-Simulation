@@ -1,4 +1,4 @@
-// Sandbox controls change gameplay on this device. Rooms also remember successful logins.
+// Sandbox controls and room administration.
 class CityAdmin {
     constructor(neighborhood) {
         this.n=neighborhood;this.city=neighborhood.city;this.market=this.city.market;
@@ -26,21 +26,24 @@ class CityAdmin {
             this.enabled=true;this.toolbar.hidden=false;this.close(true);
             this.loginCode=code;
             this.reportLogin();
-            this.toolbar.querySelector('[aria-label="Wallet in coins"]').value=this.market.balanceCents/100;
+            this.refreshToolbar();
             this.say('Select Drag objects to move cars or people.');
             this.city.notice('Admin mode','Free purchases and editing controls are active.');
         };
         this.toolbar=document.createElement('aside');this.toolbar.className='admin-toolbar';this.toolbar.hidden=true;
         this.toolbar.innerHTML='<strong>Admin mode</strong><button type="button" data-admin="drag" aria-pressed="false">Drag objects</button>'+
             '<button type="button" data-admin="player" aria-pressed="false">Move player</button><button type="button" data-admin="gate">Open gates</button>'+
-            '<button type="button" data-admin="day">Daylight</button><button type="button" data-admin="night">Night</button>'+
+            '<button type="button" data-admin="control">Control player</button>'+
+            '<form class="admin-clock"><label for="admin-time">World time</label>'+
+            '<input id="admin-time" type="text" maxlength="5" placeholder="h:mm" required>'+
+            '<select aria-label="AM or PM"><option>AM</option><option>PM</option></select><button type="submit">Set time</button></form>'+
             '<label>Wallet <input type="number" min="0" max="999999" aria-label="Wallet in coins"></label>'+
             '<div class="admin-jump"><label for="admin-jump-height">Player jump height</label><output for="admin-jump-height">1×</output>'+
             '<input id="admin-jump-height" type="range" min="0" max="12" step=".1" value="1">'+
             '<button type="button" data-admin="jump-reset">Reset</button></div>'+
             '<button type="button" data-admin="off">Turn off</button><p role="status"></p>';
         neighborhood.display.append(this.toolbar);
-        const field=this.toolbar.querySelector('input');
+        const field=this.toolbar.querySelector('[aria-label="Wallet in coins"]');
         const jump=this.toolbar.querySelector('#admin-jump-height'),height=this.toolbar.querySelector('output');
         const showJump=()=>{
             this.jumpHeight=jump.valueAsNumber;
@@ -67,13 +70,23 @@ class CityAdmin {
             for(const house of this.city.surface.buildings.houses)house.door.open=true;
             this.say('The garden gate and neighborhood doors are open.');
         };
-        this.toolbar.querySelector('[data-admin=day]').onclick=()=>this.setTime(70);
-        this.toolbar.querySelector('[data-admin=night]').onclick=()=>this.setTime(390);
+        this.toolbar.querySelector('[data-admin=control]').onclick=()=>{
+            const multiplayer=this.n.menus.multiplayer;
+            if(!multiplayer?.room){this.say('Join a multiplayer room first.');return;}
+            if(!multiplayer.play.canControl){this.say('The room host can control players.');return;}
+            this.toolbar.hidden=true;this.setDragMode(null);
+            multiplayer.openPanel();
+            multiplayer.dialog.querySelector('[aria-label="Player to control"]')?.focus();
+        };
+        this.toolbar.querySelector('.admin-clock').onsubmit=event=>{
+            event.preventDefault();
+            this.setTime();
+        };
         this.toolbar.querySelector('[data-admin=off]').onclick=()=>this.disable();
         neighborhood.display.querySelector('#game-admin-btn').onclick=()=>{
             if(this.enabled){
                 this.toolbar.hidden=!this.toolbar.hidden;
-                if(!this.toolbar.hidden){field.value=this.market.balanceCents/100;this.n.controls.unlock();}
+                if(!this.toolbar.hidden){this.refreshToolbar();this.n.controls.unlock();}
                 else this.setDragMode(null);
             } else this.show();
         };
@@ -100,7 +113,7 @@ class CityAdmin {
 
     get open(){return !this.modal.hidden;}
     get jumpVelocity(){
-        const height=this.enabled?this.jumpHeight:1;
+        const height=this.jumpHeight;
         return .6*Math.sqrt(height)*(1+Math.max(0,height-1)*.021);
     }
     say(text){this.toolbar.querySelector('[role=status]').textContent=text;}
@@ -122,11 +135,33 @@ class CityAdmin {
         this.loginCode=null;
     }
 
-    setTime(seconds) {
-        const at=this.city.atmosphere,now=performance.now(),cycle=at.halfCycleSeconds*2;
-        const day=Math.floor((now-at.startedAt)/1000/cycle);
-        at.startedAt=now-(day*cycle+seconds)*1000;this.say('Time updated.');
-        window.activeNurseryGame?.persistence?.save();
+    refreshToolbar() {
+        this.toolbar.querySelector('[aria-label="Wallet in coins"]').value=this.market.balanceCents/100;
+        const now=performance.now(),at=this.city.atmosphere;
+        const seconds=this.n.menus.multiplayer?.roomSeconds(now)??(now-at.startedAt)/1000;
+        const minutes=WorldClock.minutesAt(seconds),hour=Math.floor(minutes/60);
+        this.toolbar.querySelector('#admin-time').value=(hour%12||12)+':'+String(minutes%60).padStart(2,'0');
+        this.toolbar.querySelector('.admin-clock select').value=hour<12?'AM':'PM';
+    }
+
+    setTime() {
+        if(!this.enabled)return;
+        const field=this.toolbar.querySelector('#admin-time');
+        const typed=/^(0?[1-9]|1[0-2])(?::([0-5]\d))?$/.exec(field.value.trim());
+        if(!typed){this.say('Enter a time from 1:00 to 12:59.');field.focus();return;}
+        const pm=this.toolbar.querySelector('.admin-clock select').value==='PM';
+        const minutes=(Number(typed[1])%12+(pm?12:0))*60+Number(typed[2]||0);
+        const multiplayer=this.n.menus.multiplayer;
+        if(multiplayer?.room){
+            multiplayer.socket.timeout(3000).emit('room:admin-time',minutes,(error,accepted)=>{
+                this.say(!error&&accepted?'Room time updated.':'Could not set the room time.');
+            });
+        }else{
+            const at=this.city.atmosphere,now=performance.now();
+            at.startedAt=now-WorldClock.atTime((now-at.startedAt)/1000,minutes)*1000;
+            this.say('Time updated.');
+            window.activeNurseryGame?.persistence?.save();
+        }
     }
 
     toggleDrag() {

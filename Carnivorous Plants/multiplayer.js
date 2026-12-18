@@ -178,6 +178,9 @@ class CityMultiplayer {
             const peer = this.peers.get(update.id);
             if (peer) peer.state = update.state;
         });
+        this.socket.on('room:time', ({code, elapsed}) => {
+            if (code === this.room?.code) this.since = performance.now() - elapsed;
+        });
         this.socket.on('room:chat', ({ nickname, text }) => {
             const line = document.createElement('p');
             const author = document.createElement('strong');
@@ -237,7 +240,7 @@ class CityMultiplayer {
             if (!this.admin) this.game.city.admin.reportLogin();
             for (const effect of result.impacts || []) this.play.addImpact(effect);
             this.joined = { code: this.room.code, nickname };
-            this.since = performance.now() - result.age;
+            this.since = performance.now() - (result.clockElapsed ?? result.age);
             this.lastSent = -Infinity;
             this.clearPeers();
             for (const player of result.players) this.addPeer(player);
@@ -435,7 +438,7 @@ class CityMultiplayer {
 
     renderPeer(peer, layer, dt, now) {
         const { state, avatar, label } = peer;
-        avatar.root.visible = Boolean(state && state.layer === layer && !state.driving);
+        avatar.root.visible = Boolean(state && state.layer === layer && !state.driving && peer.id !== this.play.controlling?.id);
         if (avatar.root.visible) {
             const changingLayer = peer.chosenLayer !== state.layer;
             this.place(avatar.root, this.layers[state.layer], state.position, state.heading, 1 - Math.exp(-15 * dt), changingLayer);
@@ -496,8 +499,9 @@ class CityMultiplayer {
             this.lastSent = now;
             this.socket.volatile.emit('player:update', this.capture(layer));
         }
+        const displayLayer = this.play.viewedPlayer?.layer || layer;
         for (const peer of this.peers.values()) {
-            this.renderPeer(peer, layer, dt, now);
+            this.renderPeer(peer, displayLayer, dt, now);
             this.play.renderPeer(peer, now);
         }
         this.play.update(layer, now);
