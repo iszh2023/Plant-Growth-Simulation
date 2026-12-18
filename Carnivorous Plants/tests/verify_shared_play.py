@@ -48,9 +48,10 @@ with sync_playwright() as playwright:
     host = open_menu()
     friend = open_menu()
     room_name = "Fern Garden test " + uuid4().hex[:6]
+    friend.get_by_role("button", name="Join server", exact=True).click()
     live_servers = friend.get_by_role("region", name="Live servers")
     live_servers.wait_for()
-    host.get_by_role("button", name="Start New Collection", exact=True).click()
+    host.get_by_role("button", name="Make private collection", exact=True).click()
     host.locator("#collection-name").fill("Rowan")
     host.select_option("#difficulty", "easy")
     host.get_by_role("button", name="Create Collection", exact=True).click()
@@ -66,7 +67,7 @@ with sync_playwright() as playwright:
 
     live_servers.get_by_role("button", name="Join " + room_name).wait_for()
     assert live_servers.get_by_text("1 of 12 players").is_visible()
-    live_servers.get_by_label("Player name").fill("Casey")
+    friend.get_by_role("dialog", name="Join server").get_by_label("Player name").fill("Casey")
     live_servers.get_by_role("button", name="Join " + room_name).click()
     friend.wait_for_function(
         "(code) => window.activeNurseryGame?.multiplayer?.room?.code === code "

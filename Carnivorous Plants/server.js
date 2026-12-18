@@ -12,12 +12,11 @@ const NurseryLayout = require('./nursery-layout');
 
 const ROOM_CAPACITY = 12;
 const ROOM_LIMIT = 64;
-const EMPTY_ROOM_TTL = 10 * 60 * 1000;
 const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=admin-controls-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=admin-controls-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js" defer></script>\n    <script src="/multiplayer-play.js?v=server-menu-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=server-menu-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -117,12 +116,6 @@ function createGameServer() {
         io.to(PUBLIC_DIRECTORY).emit('rooms:updated', publicRooms());
     }
 
-    function closeRoomIfEmpty(room) {
-        if (room.players.size) return;
-        room.expires = setTimeout(() => rooms.delete(room.code), EMPTY_ROOM_TTL);
-        room.expires.unref();
-    }
-
     function leave(socket, announce = true) {
         const room = socket.data.room;
         if (!room) return;
@@ -135,7 +128,7 @@ function createGameServer() {
         }
         socket.leave(room.channel);
         io.to(room.channel).emit('player:left', socket.id);
-        closeRoomIfEmpty(room);
+        if (!room.players.size) rooms.delete(room.code);
         if (announce && room.public) publishPublicRooms();
     }
 
@@ -145,7 +138,6 @@ function createGameServer() {
         if (previous !== room) {
             if (room.players.size >= ROOM_CAPACITY) return { error: 'This room is full.' };
             leave(socket, false);
-            clearTimeout(room.expires);
             socket.join(room.channel);
             socket.data.room = room;
         }
@@ -195,7 +187,7 @@ function createGameServer() {
 
             const room = {
                 code, channel: 'city:' + code, name: cleanedText(values?.name, 36) || nickname + '’s city',
-                createdAt: Date.now(), public: values?.public === true, players: new Map(), expires: null,
+                createdAt: Date.now(), public: values?.public === true, players: new Map(),
                 hostId: socket.id, controlled: null, admins: new Set(), removed: new Set(), impactId: 0, impacts: [],
                 itemKey: randomBytes(32), items: new Map()
             };
@@ -211,7 +203,14 @@ function createGameServer() {
             callback(room ? join(socket, room, nickname) : { error: 'Room code not found.' });
         });
 
-        socket.on('room:leave', () => leave(socket));
+        socket.on('room:leave', (value, callback) => {
+            if (typeof callback !== 'function') return leave(socket);
+            const room = socket.data.room;
+            if (room && value?.code !== room.code) return callback({ left: false });
+            if (room?.players.size === 1 && value.end !== true) return callback({ confirmEnd: true });
+            leave(socket);
+            callback({ left: true });
+        });
         socket.on('disconnect', () => leave(socket));
 
         socket.on('player:update', value => {

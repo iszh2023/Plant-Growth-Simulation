@@ -42,25 +42,23 @@ with sync_playwright() as playwright:
     host = open_menu()
     friend = open_menu()
     room_name = "Fern Garden test " + uuid4().hex[:6]
+    for label in ("Create server", "Join server", "Make private collection", "Load private collection"):
+        assert host.get_by_role("button", name=label, exact=True).is_visible()
+    friend.get_by_role("button", name="Join server", exact=True).click()
     live_servers = friend.get_by_role("region", name="Live servers")
     live_servers.wait_for()
-    host.get_by_role("button", name="Start New Collection", exact=True).click()
-    host.locator("#collection-name").fill("Rowan")
-    host.select_option("#difficulty", "easy")
-    host.get_by_role("button", name="Create Collection", exact=True).click()
-    host.wait_for_function("!!window.activeNurseryGame?.multiplayer")
-    host.get_by_role("button", name="Multiplayer", exact=True).click()
-    host.get_by_role("dialog", name="Multiplayer").get_by_label("Player name").fill("Rowan")
-    host.wait_for_function("activeNurseryGame.multiplayer.socket.connected")
-    host.get_by_label("Room name").fill(room_name)
-    host.get_by_label("List this room publicly").check()
-    host.get_by_role("button", name="Create room").click()
-    host.wait_for_function("!!activeNurseryGame.multiplayer.room")
+    host.get_by_role("button", name="Create server", exact=True).click()
+    server_setup = host.get_by_role("dialog", name="Create server")
+    server_setup.get_by_label("Player name").fill("Rowan")
+    server_setup.get_by_label("Server name").fill(room_name)
+    server_setup.get_by_label("List this server publicly").check()
+    server_setup.get_by_role("button", name="Create server").click()
+    host.wait_for_function("!!window.activeNurseryGame?.multiplayer?.room")
     code = host.evaluate("activeNurseryGame.multiplayer.room.code")
 
     live_servers.get_by_role("button", name="Join " + room_name).wait_for()
     assert live_servers.get_by_text("1 of 12 players").is_visible()
-    live_servers.get_by_label("Player name").fill("Casey")
+    friend.get_by_role("dialog", name="Join server").get_by_label("Player name").fill("Casey")
     live_servers.get_by_role("button", name="Join " + room_name).click()
     friend.wait_for_function(
         "(code) => window.activeNurseryGame?.multiplayer?.room?.code === code "
@@ -70,7 +68,7 @@ with sync_playwright() as playwright:
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
     host.wait_for_function("activeNurseryGame.multiplayer.peers.size === 1")
     friend.get_by_role("button", name="Room " + code).click()
-    print("PASS a public room appears live and joins from the main menu", flush=True)
+    print("PASS the four menu buttons are visible, and a server created from the menu appears for another player", flush=True)
 
     host.get_by_label("Message").fill("Meet at the greenhouse")
     host.get_by_role("button", name="Send", exact=True).click()
@@ -142,8 +140,37 @@ with sync_playwright() as playwright:
         pot.position.x===92&&pot.position.z===62&&pot.userData.pottedPlant.userData.owned)""")
     print("PASS another player cannot drive your car or take your plant", flush=True)
     host.keyboard.press("j")
-    host.get_by_role("button", name="Leave room").click()
+    host.get_by_role("button", name="Leave server").click()
+    host.wait_for_function("!activeNurseryGame.multiplayer.room")
     friend.wait_for_function("activeNurseryGame.multiplayer.peers.size === 0")
+    questions = []
+    def answer(dialog, accept=False):
+        questions.append(dialog.message)
+        dialog.accept() if accept else dialog.dismiss()
+
+    friend.once("dialog", answer)
+    friend.locator(".menu-btn").click()
+    friend.wait_for_function("!activeNurseryGame.multiplayer.leaving")
+    assert friend.evaluate("!!activeNurseryGame.multiplayer.room && !activeNurseryGame.paused")
+    assert questions == ["Are you sure you want to leave this server? Doing so will result in the server ending."]
+
+    host.get_by_role("button", name="Close multiplayer").click()
+    host.locator(".menu-btn").click()
+    host.get_by_role("button", name="Join server", exact=True).click()
+    join_dialog = host.get_by_role("dialog", name="Join server")
+    join_dialog.get_by_label("Server code").fill(code)
+    join_dialog.get_by_role("button", name="Join server", exact=True).click()
+    host.wait_for_function("code => activeNurseryGame.multiplayer.room?.code === code", arg=code)
+    host.locator(".menu-btn").click()
+    host.get_by_role("button", name="Join server", exact=True).click()
+    host.get_by_role("region", name="Live servers").get_by_text(room_name, exact=True).wait_for()
+
+    friend.get_by_role("button", name="Room " + code).click()
+    friend.once("dialog", lambda dialog: answer(dialog, True))
+    friend.get_by_role("button", name="Leave server").click()
+    friend.wait_for_function("!activeNurseryGame.multiplayer.room")
+    assert len(questions) == 2
+    host.get_by_role("region", name="Live servers").get_by_text(room_name, exact=True).wait_for(state="detached")
     assert not errors, errors
-    print("PASS leaving removes the room member from both browser scenes", flush=True)
+    print("PASS joining by code, leaving while others stay, and both answers to the final-player warning", flush=True)
     browser.close()

@@ -2349,7 +2349,7 @@ class PlantCollectionManager3D {
         const loadBtn = document.getElementById('load-btn');
         if (!loadBtn) return;
         
-        loadBtn.disabled = !this.collectionHeaders?.has(this.selectedSaveSlot);
+        loadBtn.disabled = !this.collectionHeaders?.size;
     }
     
     showScreen(screenName,loading) {
@@ -2680,8 +2680,31 @@ function createNewGame() {
 }
 
 function showLoadGameDialog() {
-    if (!window.game || window.game.selectedSaveSlot === null) return;
-    window.game.loadGame(window.game.selectedSaveSlot);
+    const manager = window.game;
+    if (!manager?.collectionHeaders?.size) return;
+    if (manager.collectionHeaders.has(manager.selectedSaveSlot)) {
+        manager.loadGame(manager.selectedSaveSlot);
+        return;
+    }
+    const list = document.getElementById('load-game-list');
+    list.replaceChildren();
+    for (const [slot, collection] of manager.collectionHeaders) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary-btn';
+        button.textContent = collection.collectionName;
+        button.onclick = () => {
+            closeLoadGameDialog();
+            manager.loadGame(slot);
+        };
+        list.append(button);
+    }
+    document.getElementById('load-game-dialog').classList.remove('hidden');
+    list.firstElementChild.focus();
+}
+
+function closeLoadGameDialog() {
+    document.getElementById('load-game-dialog').classList.add('hidden');
 }
 
 async function deleteSaveGame(slotIndex) {
@@ -2703,8 +2726,11 @@ async function deleteSaveGame(slotIndex) {
     }
 }
 
-function showMainMenuGlobal() {
-    if(window.activeNurseryGame)window.activeNurseryGame.pause();
+async function showMainMenuGlobal() {
+    const active = window.activeNurseryGame;
+    const multiplayer = active?.multiplayer;
+    if (multiplayer?.room && !await multiplayer.leaveRoom()) return;
+    active?.pause();
     document.querySelectorAll('.screen').forEach(screen=>{screen.style.display='none';screen.classList.add('hidden');screen.classList.remove('active');});
     const menu=document.getElementById('main-menu');menu.style.display='block';menu.classList.remove('hidden');menu.classList.add('active');
     document.body.classList.remove('game-active');

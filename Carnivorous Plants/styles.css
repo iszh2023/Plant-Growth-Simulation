@@ -1785,6 +1785,12 @@ body:not(.game-active) {
 .car-trunk-modal .home-shop-status {margin-top:14px;}
 
 .city-start-actions {display:flex;flex-wrap:wrap;gap:10px;}
+.city-start-actions:not(.city-quick-actions) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+.city-start-actions button[hidden] {display:none;}
+.city-start-actions button:disabled {opacity:.55;cursor:default;}
+.city-start-actions .city-primary {justify-content:center;}
+.city-quick-actions {margin-top:12px;}
+.city-quick-actions .city-start-home {padding:6px 10px;font-size:.84rem;}
 .city-start-home,.car-trunk-travel {
     padding:10px 16px;border:1px solid #92aa92;border-radius:7px;background:#203b36;color:#f2ebd8;
     font:700 .94rem system-ui,sans-serif;cursor:pointer;
@@ -1993,34 +1999,18 @@ body:not(.game-active) {
     .game-travel-btn.game-multiplayer-btn {top:55px;right:184px;}
 }
 
-.city-server-link {display:inline-flex;align-items:center;text-decoration:none;}
-.city-server-link[hidden],.city-server-directory[hidden] {display:none;}
-.city-server-link:focus-visible,.city-server-directory input:focus-visible {outline:2px solid #f5cc84;outline-offset:3px;}
+.city-server-form,.city-server-form [data-server-create],#load-game-list {display:grid;gap:10px;}
+.city-server-form {margin-top:14px;}
+.city-server-form [hidden] {display:none;}
+.city-server-form button[type=submit] {justify-self:start;}
 .city-server-directory {
-    margin-top:24px;padding:clamp(16px,3vw,24px);
-    background:#203631;border:1px solid #647c6f;border-radius:12px;
+    margin-top:16px;padding-top:12px;border-top:1px solid #647c6f;
 }
-.city-server-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;}
-.city-server-directory h2 {color:#fbf3df;margin:0;font:400 clamp(1.7rem,4vw,2.2rem) Georgia,serif;}
-.city-server-directory label {display:flex;align-items:center;gap:8px;font-size:.9rem;}
-.city-server-directory input,.city-server-directory button {
-    min-height:36px;border:1px solid #94ad9d;border-radius:6px;
-    padding:5px 10px;background:#294840;color:#f4eddc;font:inherit;
-}
-.city-server-directory input {width:min(45vw,160px);}
-.city-server-directory button {cursor:pointer;}
-.city-server-directory button:enabled:hover {background:#3b594f;}
-.city-server-directory button:disabled {opacity:.6;cursor:default;}
-.city-server-directory [data-directory-status] {margin:10px 0 0;color:#cbd9cf;}
-.city-server-directory [data-directory-status]:empty {display:none;}
-.city-server-directory ul {
-    list-style:none;padding:0;margin:14px 0 0;
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;
-}
-.city-server-directory ul:empty {display:none;}
+#server-menu-dialog [data-directory-status] {margin:10px 0 0;color:#cbd9cf;}
+#server-menu-dialog [data-directory-status]:empty {display:none;}
 .city-server-directory li {
     display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;
-    align-items:center;padding:12px;background:#172e28;border:1px solid #536b5d;border-radius:8px;
+    align-items:center;padding:10px;background:#1d3630;border:1px solid #536b5d;border-radius:8px;
 }
 .city-server-directory li h3 {font:650 1rem system-ui,sans-serif;overflow-wrap:anywhere;}
 .city-server-directory li p {font-size:.85rem;color:#cbd9cf;}

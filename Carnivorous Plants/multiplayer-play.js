@@ -167,7 +167,7 @@ class CityMultiplayerPlay {
         });
         this.socket.on('room:key', value => this.replayKey(value));
         this.socket.on('room:removed', nickname => {
-            this.mp.leaveRoom(false);
+            this.mp.clearRoom();
             this.game.city.notice('Removed from the server', nickname + ' removed you from the room.', 6000);
         });
         this.socket.on('room:combat', value => this.receiveCombat(value));

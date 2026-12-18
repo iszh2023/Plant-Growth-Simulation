@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=admin-controls-1">
+    <link rel="stylesheet" href="styles.css?v=server-menu-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -77,39 +77,48 @@
                     <h1>City Life<br><em>Sim</em></h1>
                     <p>Run a nursery beneath the city. Grow rare plants, trade with your neighbors, and explore the ocean under the lake.</p>
                     <div class="city-start-actions">
-                        <button id="start-game-btn" class="city-primary" onclick="startQuickGame()">Start game <span aria-hidden="true">↗</span></button>
+                        <button id="create-server-btn" class="city-primary" type="button" hidden>Create server</button>
+                        <button id="join-server-btn" class="city-start-home" type="button" hidden>Join server</button>
+                        <button class="city-start-home" onclick="showNewGameDialog()">Make private collection</button>
+                        <button id="load-btn" class="city-start-home" onclick="showLoadGameDialog()" disabled>Load private collection</button>
+                    </div>
+                    <div class="city-start-actions city-quick-actions">
+                        <button id="start-game-btn" class="city-start-home" onclick="startQuickGame()">Start game</button>
                         <button class="city-start-home" onclick="startAtHome()">Start at Home</button>
-                        <a class="city-start-home city-server-link" href="#public-servers" id="public-servers-link" hidden>Live servers</a>
                     </div>
                 </div>
             </header>
-            <section class="city-server-directory" id="public-servers" aria-labelledby="public-servers-title" hidden>
-                <div class="city-server-heading">
-                    <h2 id="public-servers-title">Live servers</h2>
-                    <label for="server-player-name">Player name
-                        <input id="server-player-name" type="text" maxlength="20" autocomplete="nickname">
-                    </label>
-                </div>
-                <p data-directory-status role="status">Connecting to multiplayer…</p>
-                <ul data-directory-rooms></ul>
-            </section>
             <section class="city-collections" aria-labelledby="collections-title">
                 <div class="city-collections-header">
-                    <h2 id="collections-title">Your collections</h2>
-                    <div class="save-controls">
-                        <button class="new-game-btn" onclick="showNewGameDialog()">Start New Collection</button>
-                        <button class="load-game-btn" onclick="showLoadGameDialog()" id="load-btn" disabled>Load Collection</button>
-                    </div>
+                    <h2 id="collections-title">Private collections</h2>
                 </div>
                 <div class="save-slots" id="save-slots"></div>
             </section>
         </main>
     </div>
 
+    <dialog id="server-menu-dialog" class="city-multiplayer-panel" aria-labelledby="server-menu-title">
+        <header><h2 id="server-menu-title"></h2><button type="button" aria-label="Close server menu">×</button></header>
+        <form class="city-server-form">
+            <label>Player name <input id="server-player-name" required maxlength="20" autocomplete="nickname"></label>
+            <div data-server-create hidden>
+                <label>Server name <input name="server-name" maxlength="36" placeholder="Optional"></label>
+                <label class="multiplayer-check"><input name="public-server" type="checkbox"> List this server publicly</label>
+            </div>
+            <label data-server-join hidden>Server code <input name="server-code" maxlength="10" autocomplete="off" spellcheck="false"></label>
+            <button type="submit"></button>
+        </form>
+        <p data-directory-status role="status"></p>
+        <section class="city-server-directory" id="public-servers" aria-labelledby="public-servers-title" hidden>
+            <h3 id="public-servers-title">Live servers</h3>
+            <ul data-directory-rooms></ul>
+        </section>
+    </dialog>
+
     <!-- New Game Dialog -->
     <div id="new-game-dialog" class="modal hidden">
         <div class="modal-content">
-            <h2>Start a collection</h2>
+            <h2>Make a private collection</h2>
             <div class="dialog-content">
                 <label for="collection-name">Collection name</label>
                 <input type="text" id="collection-name" placeholder="Enter collection name..." maxlength="20">
@@ -140,7 +149,7 @@
     <!-- Load Game Dialog -->
     <div id="load-game-dialog" class="modal hidden">
         <div class="modal-content">
-            <h2>Load a collection</h2>
+            <h2>Load a private collection</h2>
             <div class="load-game-list" id="load-game-list">
                 <!-- Load game options populated by JavaScript -->
             </div>
@@ -343,7 +352,7 @@
         </div>
     </div>
     <script src="game-loading.js"></script>
-    <script src="script.js?v=game-load-1"></script>
+    <script src="script.js?v=server-menu-1"></script>
     <script>
         // Initialize game when page loads
         window.addEventListener('DOMContentLoaded', async () => {

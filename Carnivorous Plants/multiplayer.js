@@ -73,7 +73,7 @@ class CityMultiplayer {
                     <button type="submit">Send</button>
                 </form>
                 <section data-room-admin aria-label="Room admin" hidden></section>
-                <button type="button" data-leave>Leave room</button>
+                <button type="button" data-leave>Leave server</button>
             </div>
             <p data-status role="status"></p>`;
         this.display.append(this.dialog);
@@ -149,7 +149,7 @@ class CityMultiplayer {
 
     listen() {
         this.socket.on('connect', () => {
-            if (this.pendingMenuJoin) this.completeMenuJoin();
+            if (this.pendingMenuEntry) this.completeMenuEntry();
             else if (this.joined) this.enterRoom('room:join', this.joined, { reconnect: true });
             else {
                 this.status.textContent = 'Create a room or join friends with a room code.';
@@ -192,18 +192,18 @@ class CityMultiplayer {
         });
     }
 
-    joinFromMenu(code, nickname) {
-        this.nickname.value = nickname;
-        this.code.value = code;
-        this.pendingMenuJoin = { code, nickname };
+    enterFromMenu(event, values) {
+        this.nickname.value = values.nickname;
+        if (values.code) this.code.value = values.code;
+        this.pendingMenuEntry = { event, values };
         this.openPanel();
-        if (this.socket.connected) this.completeMenuJoin();
+        if (this.socket.connected) this.completeMenuEntry();
     }
 
-    completeMenuJoin() {
-        const values = this.pendingMenuJoin;
-        this.pendingMenuJoin = null;
-        this.enterRoom('room:join', values, { fromMenu: true });
+    completeMenuEntry() {
+        const { event, values } = this.pendingMenuEntry;
+        this.pendingMenuEntry = null;
+        this.enterRoom(event, values, { fromMenu: true });
     }
 
     enterRoom(event, values, { reconnect = false, fromMenu = false } = {}) {
@@ -247,20 +247,48 @@ class CityMultiplayer {
             try { localStorage.setItem('city-multiplayer-name', nickname); } catch {}
             this.status.textContent = 'Connected.';
             this.renderRoom();
-            if (fromMenu) this.close(false);
+            if (fromMenu && event === 'room:join') this.close(false);
         });
     }
 
-    leaveRoom(notify = true) {
+    leaveRoom() {
+        if (!this.room) return Promise.resolve(true);
+        if (!this.leaving) {
+            this.leaving = this.confirmLeave(this.room.code).finally(() => { this.leaving = null; });
+        }
+        return this.leaving;
+    }
+
+    async confirmLeave(code) {
+        try {
+            if (this.socket.connected) {
+                let result = await this.socket.timeout(3000).emitWithAck('room:leave', { code });
+                if (result.confirmEnd) {
+                    if (!window.confirm('Are you sure you want to leave this server? Doing so will result in the server ending.')) return false;
+                    result = await this.socket.timeout(3000).emitWithAck('room:leave', { code, end: true });
+                }
+                if (!result.left) throw new Error('Server membership changed');
+            }
+        } catch {
+            if (this.socket.connected) {
+                this.status.textContent = 'Could not leave the server. Try again.';
+                if (!this.open) this.game.city.notice('Multiplayer', this.status.textContent);
+                return false;
+            }
+        }
+        this.clearRoom();
+        return true;
+    }
+
+    clearRoom() {
         this.request++;
-        if (notify) this.socket.emit('room:leave');
         this.play.clearRoom();
         this.items.clear();
         this.room = null;
         this.joined = null;
         this.clearPeers();
         this.renderRoom();
-        this.status.textContent = 'Left the room.';
+        this.status.textContent = 'Left the server.';
         if (this.open) this.refreshRooms();
     }
 
@@ -510,56 +538,77 @@ class CityMultiplayer {
 }
 
 
-class CityPublicServers {
-    constructor(menu, section) {
-        this.menu = menu;
+class CityServerMenu {
+    constructor(dialog, section) {
+        this.dialog = dialog;
         this.section = section;
-        this.status = section.querySelector('[data-directory-status]');
+        this.status = dialog.querySelector('[data-directory-status]');
         this.list = section.querySelector('[data-directory-rooms]');
-        this.nickname = section.querySelector('#server-player-name');
-        this.joining = false;
-        this.rooms = [];
+        this.form = dialog.querySelector('form');
+        this.nickname = dialog.querySelector('#server-player-name');
+        this.code = this.form.elements.namedItem('server-code');
+        this.submit = this.form.querySelector('button[type=submit]');
         this.socket = window.io({ autoConnect: false, reconnectionDelay: 1000, reconnectionDelayMax: 8000 });
-
-        section.hidden = false;
-        document.getElementById('public-servers-link').hidden = false;
+        const invite = new URLSearchParams(location.search).get('room');
+        if (/^[0-9a-f]{10}$/i.test(invite || '')) this.code.value = invite.toUpperCase();
+        for (const [id, action] of [['create-server-btn', 'room:create'], ['join-server-btn', 'room:join']]) {
+            const button = document.getElementById(id);
+            button.hidden = false;
+            button.onclick = () => this.open(action);
+        }
+        dialog.querySelector('header button').onclick = () => dialog.close();
+        dialog.addEventListener('close', () => {
+            if (!dialog.open) this.socket.disconnect();
+        });
+        this.form.onsubmit = event => {
+            event.preventDefault();
+            if (this.action === 'room:create') {
+                this.start({
+                    name: this.form.elements.namedItem('server-name').value,
+                    public: this.form.elements.namedItem('public-server').checked
+                });
+            } else this.start({ code: this.code.value.trim() });
+        };
 
         this.socket.on('connect', () => this.socket.emit('rooms:subscribe'));
-        this.socket.on('rooms:updated', rooms => {
-            this.rooms = rooms;
-            this.renderRooms();
-        });
+        this.socket.on('rooms:updated', rooms => this.renderRooms(rooms));
         const unavailable = () => {
-            if (this.menu.classList.contains('hidden')) return;
-            this.rooms = [];
-            this.renderRooms();
+            if (!this.dialog.open || this.action !== 'room:join') return;
+            this.list.replaceChildren();
             this.status.textContent = 'Connecting to multiplayer…';
         };
         this.socket.on('disconnect', unavailable);
         this.socket.on('connect_error', unavailable);
-        const observer = new MutationObserver(() => this.updateConnection());
-        observer.observe(menu, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
-        this.updateConnection();
     }
 
-    updateConnection() {
-        if (this.menu.hidden || getComputedStyle(this.menu).display === 'none') {
-            this.socket.disconnect();
-            this.rooms = [];
-            return;
-        }
-        if (this.socket.active) return;
+    open(action) {
+        if (this.starting || this.dialog.open) return;
+        this.action = action;
+        const joining = action === 'room:join';
+        const title = joining ? 'Join server' : 'Create server';
+        this.dialog.querySelector('h2').textContent = title;
+        this.submit.textContent = title;
+        this.dialog.querySelector('[data-server-create]').hidden = joining;
+        this.dialog.querySelector('[data-server-join]').hidden = !joining;
+        this.code.required = joining;
+        this.section.hidden = !joining;
         try { this.nickname.value = localStorage.getItem('city-multiplayer-name') || this.nickname.value; } catch {}
-        this.status.textContent = 'Connecting to multiplayer…';
         this.list.replaceChildren();
-        this.socket.connect();
+        this.status.textContent = joining ? 'Connecting to multiplayer…' : '';
+        this.dialog.showModal();
+        this.nickname.focus();
+        if (joining) {
+            if (this.socket.connected) this.socket.emit('rooms:subscribe');
+            else this.socket.connect();
+        }
     }
 
-    renderRooms() {
+    renderRooms(rooms) {
+        if (!this.dialog.open || this.action !== 'room:join') return;
         const focus = this.list.contains(document.activeElement) ? document.activeElement.dataset.roomCode : null;
         this.list.replaceChildren();
-        this.status.textContent = this.joining ? 'Starting the game…' : this.rooms.length ? '' : 'No public servers are open.';
-        for (const room of this.rooms) {
+        this.status.textContent = rooms.length ? '' : 'No public servers are open.';
+        for (const room of rooms) {
             const item = document.createElement('li');
             const name = document.createElement('h3');
             const count = document.createElement('p');
@@ -570,39 +619,47 @@ class CityPublicServers {
             button.dataset.roomCode = room.code;
             button.textContent = room.count >= room.capacity ? 'Full' : 'Join';
             button.setAttribute('aria-label', button.textContent + ' ' + room.name);
-            button.disabled = this.joining || room.count >= room.capacity;
-            button.onclick = () => this.join(room.code);
+            button.disabled = room.count >= room.capacity;
+            button.onclick = () => this.start({ code: room.code });
             item.append(name, count, button);
             this.list.append(item);
             if (focus === room.code && !button.disabled) button.focus({ preventScroll: true });
         }
     }
 
-    async join(code) {
-        if (this.joining) return;
+    async start(values) {
+        if (this.starting) return;
         const nickname = this.nickname.value.trim();
         if (!nickname) {
-            this.status.textContent = 'Enter a player name to join.';
+            this.status.textContent = 'Enter a player name.';
             this.nickname.focus();
             return;
         }
-        this.joining = true;
-        this.renderRooms();
+        if (this.action === 'room:join' && !/^[0-9a-f]{10}$/i.test(values.code)) {
+            this.status.textContent = 'Enter a 10-character server code.';
+            this.code.focus();
+            return;
+        }
+        const action = this.action;
+        this.starting = true;
+        this.dialog.close();
         let multiplayer;
         try {
             if (await window.startQuickGame()) multiplayer = window.activeNurseryGame?.multiplayer;
         } catch (error) {
             console.error('Could not start a multiplayer game:', error);
         } finally {
-            this.joining = false;
-            this.renderRooms();
+            this.starting = false;
         }
-        if (multiplayer) multiplayer.joinFromMenu(code, nickname);
-        else this.status.textContent = 'Could not open the game. Try joining again.';
+        if (multiplayer) multiplayer.enterFromMenu(action, { ...values, nickname });
+        else if (!GameLoading.current) {
+            this.open(action);
+            this.status.textContent = 'Could not open the game. Try again.';
+        }
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const menu = document.getElementById('main-menu'), section = document.getElementById('public-servers');
-    if (window.io && menu && section) new CityPublicServers(menu, section);
+    const dialog = document.getElementById('server-menu-dialog'), section = document.getElementById('public-servers');
+    if (window.io && dialog && section) new CityServerMenu(dialog, section);
 });

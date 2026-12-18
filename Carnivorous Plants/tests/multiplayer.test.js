@@ -126,22 +126,24 @@ test('players can join rooms, move, drive, chat, leave, and reconnect', async t 
     const publicLeave = receive(directory, 'rooms:updated');
     visitor.disconnect();
     assert.deepEqual(await publicLeave, [publicRoom.room]);
+    assert.deepEqual(await request(directory, 'room:leave', { code: publicRoom.room.code }), { confirmEnd: true });
+    assert.deepEqual(await request(directory, 'rooms:list'), [publicRoom.room]);
     const publicClose = receive(directory, 'rooms:updated');
-    directory.emit('room:leave');
+    assert.deepEqual(await request(directory, 'room:leave', { code: publicRoom.room.code, end: true }), { left: true });
     assert.deepEqual(await publicClose, []);
+    assert.match((await request(directory, 'room:join', { code: publicRoom.room.code, nickname: 'Newcomer' })).error, /not found/);
 
     const away = receive(friend, 'player:update');
     host.emit('player:away');
     assert.equal((await away).state, null);
     const left = receive(friend, 'player:left');
-    host.emit('room:leave');
+    assert.deepEqual(await request(host, 'room:leave', { code: created.room.code }), { left: true });
     assert.equal(await left, host.id);
 
     friend.disconnect();
     const returning = await connect();
     const rejoined = await request(returning, 'room:join', { code: created.room.code, nickname: 'Casey' });
-    assert.equal(rejoined.room.count, 1);
-    assert.ok(rejoined.age >= 50);
+    assert.match(rejoined.error, /not found/);
 });
 
 test('shared actions use room membership, proximity, and host permissions', async t => {
