@@ -85,7 +85,7 @@ class ExplorationMenus {
             }
         },true);
     }
-    get blocking(){return !this.help.hidden||!this.modal.hidden||Boolean(this.storage?.open)||Boolean(this.shop?.open)||Boolean(this.homeShop?.open)||Boolean(this.trunk?.open)||Boolean(this.garage?.open)||Boolean(this.park?.open)||Boolean(this.admin?.open)||Boolean(this.food?.open)||Boolean(this.keyring?.open)||Boolean(this.airport?.open)||Boolean(this.multiplayer?.open);}
+    get blocking(){return !this.help.hidden||!this.modal.hidden||Boolean(this.storage?.open)||Boolean(this.shop?.open)||Boolean(this.homeShop?.open)||Boolean(this.trunk?.open)||Boolean(this.garage?.open)||Boolean(this.park?.open)||Boolean(this.admin?.open)||Boolean(this.food?.open)||Boolean(this.keyring?.open)||Boolean(this.airport?.open)||Boolean(this.multiplayer?.open)||Boolean(this.pets?.open);}
 
     toggleHelp(show,relock=false) {
         const isOpen=!this.help.hidden;
@@ -117,6 +117,7 @@ class ExplorationMenus {
     closeOtherPanels() {
         this.storage?.close(false);this.shop?.close(false);this.homeShop?.close(false);this.trunk?.close(false);this.garage?.close(false);this.park?.close(false);this.admin?.close(false);
         this.food?.close(false);this.keyring?.close(false);this.airport?.close(false);this.multiplayer?.close(false);
+        this.pets?.close(false);
     }
     travelTo(id,relock=true) {
         const error=this.teleport(id);

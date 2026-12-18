@@ -245,7 +245,7 @@ class BitingHamata {
             const model=plant.parent?.userData.pottedPlant===plant?plant.parent:plant;
             const held=model.parent===c.camera;
             const greenhouse=c.garden.greenhouses[0],fullSize=(greenhouse?.width||20)/2.6*(.67+.33*this.size(plant));
-            const target=held?.21:THREE.MathUtils.lerp(.72,fullSize,this.growth(plant));
+            const target=held?.21:plant.userData.petBitingScale??THREE.MathUtils.lerp(.72,fullSize,this.growth(plant));
             plant.getWorldScale(scale);
             body.scale=THREE.MathUtils.lerp(body.scale,target,.10);
             body.root.scale.setScalar((held?Math.min(.27,body.scale):body.scale)/Math.max(.05,scale.x));

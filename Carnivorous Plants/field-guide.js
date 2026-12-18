@@ -241,6 +241,18 @@ const FIELD_GUIDE_CHAPTERS = [
         `
     },
     {
+        id: 'pets',
+        title: 'Pets and care kits',
+        body: `
+            <h3>Pet Store</h3>
+            <p>Open Travel with <kbd>T</kbd> and choose <strong>Pet Store</strong>. Each pet comes with its care kit. Choose a name when you buy your pet. Biting Hamatas come with their species name.</p>
+            <p>Find caged pets at <strong>Your pet yard</strong>. Dogs, cats, and parrots have kits in your house. Press <kbd>E</kbd> at a kit to call your pet to your side, then press it again at the kit to send your pet home. Your cat roams indoors. Your parrot flies around the house or rides with you on your shoulder or car.</p>
+            <p>Press <kbd>G</kbd> to fill a feeder. For dogs and cats, use <kbd>G</kbd> at their kits or look down near them to put food on the ground.</p>
+            <h3>Horses</h3>
+            <p>First buy a plot of land in Meadow City. Your horse kit includes a stable and saddle. Choose <strong>Your stable</strong> in Travel, approach your horse, and press <kbd>E</kbd> to mount. Ride with <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, and <kbd>D</kbd>, hold <kbd>Shift</kbd> to gallop, and press <kbd>E</kbd> to dismount.</p>
+        `
+    },
+    {
         id: 'cars',
         title: 'Driving, cargo, and the garage',
         body: `

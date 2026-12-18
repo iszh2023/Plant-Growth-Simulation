@@ -561,6 +561,7 @@ class CityNeighborhood {
         this.meadow=city.surface.meadow;this.meadow.connect(this);
         this.services=new CityServices(this);
         this.encounters=new CityEncounters(this);menus.encounters=this.encounters;
+        this.pets=new CityPets(this);menus.pets=this.pets;
     }
 
     roadVehicles(){
@@ -593,6 +594,7 @@ class CityNeighborhood {
                 add(this.driving.position.clone().add(new THREE.Vector3(0,1.06,0)),
                     'your-car','E · Get into the car',3.45);
             if(region==='cabin')return;
+            this.pets.targets(add,layer);
         }
         if(this.driving.layer===layer)add(this.driving.position.clone().add(new THREE.Vector3(0,1.06,0)),
             'your-car','E · Get in your car · Y trunk',4.05);
@@ -621,6 +623,7 @@ class CityNeighborhood {
                 else target.data.open=!target.data.open;
                 break;
             case 'food-shop':this.food.show(target.data);break;
+            case 'pet-shop':case 'pet-kit':case 'pet-mount':this.pets.interact(target);break;
             case 'airport':this.airport.interact(target.data);break;
             case 'housing':this.meadow.show(target.data);break;
             case 'whiteglass':this.meadow.whiteglass.interact(target.data);break;
@@ -665,13 +668,14 @@ class CityNeighborhood {
         this.encounters.updateCivilianBumps(layer,dt,now);
         this.encounters.impacts.update(layer,dt);
         this.encounters.updatePush(now);
+        this.pets.update(layer,dt,now,locked);
     }
 
     snapshot(save) {
         return {car:this.driving.snapshot(),delivery:this.delivery.snapshot(),doors:this.buildings.snapshot(),trunk:this.trunk.snapshot(save),
             service:this.garage.snapshot(),park:this.park.snapshot(),placements:this.admin.snapshot(),streets:this.streets.snapshot(save),
             food:this.food.snapshot(),drops:this.drops.snapshot(save),airport:this.airport.snapshot(),
-            meadow:this.meadow.snapshot(),services:this.services.snapshot()};
+            meadow:this.meadow.snapshot(),services:this.services.snapshot(),pets:this.pets.snapshot(save)};
     }
 
     restore(data,save,now) {
@@ -681,6 +685,7 @@ class CityNeighborhood {
         this.streets.restore(data.streets,save);this.food.restore(data.food);this.drops.restore(data.drops,save,now);
         this.airport.restore(data.airport,now);this.services.restore(data.services);
         this.meadow.restore(data.meadow);
+        this.pets.restore(data.pets,save);
         this.admin.restore(data.placements);
     }
 }

@@ -113,6 +113,7 @@ class CityBuildings {
         this.lots.push(lot);
         const {row,col,x,z,w,d}=lot,i=row*10+col;
         if(CityServices.buildLot(this,lot))return true;
+        if(CityPets.buildLot(this,lot))return true;
         if(row===5&&col===8){this.buildHome({x:x-2.5,z:z+.15,lot});return true;}
         if(row===4&&col===8){this.buildGarage({x,z:z-.6,lot});return true;}
         if((row===6&&col===8)||(row===6&&col===7)||(row===3&&col===8)) {

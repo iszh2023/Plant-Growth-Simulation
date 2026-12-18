@@ -266,7 +266,7 @@ class CityLife {
             const aim=delta.normalize().dot(forward);
             if(aim>=.59||distance<.85)candidates.push({kind,label,data,score:(1-aim)*3+distance*.14});
         };
-        if(this.neighborhood?.driving.driving)return null;
+        if(this.neighborhood?.driving.driving||this.neighborhood?.pets.mounted)return null;
         for(const bin of this.bins[layer])add(bin,'trash','E · Trash held item',2.8);
         this.neighborhood?.targets(add,layer);
         if(layer==='surface')add(new THREE.Vector3(50,1.55,0),'gate','E · '+(this.surface.gateOpen?'Close':'Open')+' garden gate',4.3);

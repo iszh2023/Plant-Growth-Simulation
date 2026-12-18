@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=license-plate-1">
+    <link rel="stylesheet" href="styles.css?v=city-pets-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -34,10 +34,10 @@
     <script src="ocean-life.js?v=reef-impact-1"></script>
     <script src="ocean-layer.js?v=admin-controls-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
-    <script src="field-guide.js?v=window-pursuit-1"></script>
-    <script src="exploration-menus.js?v=multiplayer-1"></script>
+    <script src="field-guide.js?v=city-pets-1"></script>
+    <script src="exploration-menus.js?v=city-pets-1"></script>
     <script src="plant-storage.js?v=biting-hamata-1"></script>
-    <script src="city-buildings.js?v=window-pursuit-1"></script>
+    <script src="city-buildings.js?v=city-pets-1"></script>
     <script src="city-lodging.js?v=window-pursuit-1"></script>
     <script src="whiteglass-lift.js"></script>
     <script src="whiteglass-water.js?v=public-item-contact-1"></script>
@@ -49,9 +49,11 @@
     <script src="adventure-park.js?v=window-pursuit-1"></script>
     <script src="surface-city.js?v=window-pursuit-1"></script>
     <script src="city-residents.js?v=reef-impact-1"></script>
-    <script src="ocean-treasure.js?v=shared-play-1"></script>
-    <script src="city-life.js?v=biting-hamata-1"></script>
+    <script src="ocean-treasure.js?v=city-pets-1"></script>
+    <script src="city-life.js?v=city-pets-1"></script>
     <script src="city-vehicles.js?v=license-plate-1"></script>
+    <script src="city-pet-models.js?v=city-pets-1"></script>
+    <script src="city-pets.js?v=city-pets-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin-code.js?v=room-badges-1"></script>
     <script src="city-admin.js?v=player-stats-1"></script>
@@ -62,7 +64,7 @@
     <script src="city-drops.js?v=reef-impact-1"></script>
     <script src="city-impact.js?v=window-pursuit-1"></script>
     <script src="city-encounters.js?v=civilian-bumps-1"></script>
-    <script src="city-neighborhood.js?v=civilian-bumps-1"></script>
+    <script src="city-neighborhood.js?v=city-pets-1"></script>
     <script src="collection-store.js"></script>
     <script src="nursery-save.js?v=private-nursery-1"></script>
     <script src="in-game-store.js?v=full-save-1"></script>
@@ -1024,6 +1026,7 @@
                     console.log('❌ Mouse unlocked');
                     isLocked = false;
                     neighborhood?.driving.keys.clear();
+                    neighborhood?.pets.keys.clear();
                     neighborhood?.meadow.whiteglass.water.keys.clear();
                     canvas.style.cursor = neighborhood?.admin.editing ? 'grab' : 'crosshair';
                 });
@@ -1041,7 +1044,7 @@
                     if(!neighborhood?.admin.editing&&!window.activeNurseryGame?.multiplayer?.play.controlledBy)return requestMouseLock();
                 };
                 function stopMovement() {
-                    ocean.keys.clear();neighborhood?.driving.keys.clear();neighborhood?.meadow.whiteglass.water.keys.clear();
+                    ocean.keys.clear();neighborhood?.driving.keys.clear();neighborhood?.pets.keys.clear();neighborhood?.meadow.whiteglass.water.keys.clear();
                     moveForward=moveBackward=moveLeft=moveRight=false;
                     dropPressedAt=null;
                     isJumping=isCrouching=isSprinting=false;capsLockHeld=spaceHeld=false;
@@ -1050,10 +1053,13 @@
                 await loading.checkpoint();
                 const surfaceCity=new SurfaceCity(scene,surfaceGarden),terraceWater=surfaceCity.meadow.whiteglass.water;
                 const city=new CityLife({market:lowerMarket,ocean,atmosphere,surface:surfaceCity,display:gameDisplay});
-                const {supermarket,cafe}=surfaceCity.buildings;
+                const {supermarket,cafe,petStore,petYard}=surfaceCity.buildings;
                 const destinations=[
                     {id:'park',name:'Lantern Pier',description:'Amusement park · tickets, roller coaster, wheel and more',point:surfaceCity.adventure.arrival,below:false},
                     {id:'home',name:'Home',description:'Your front porch on Market Street, across from the mechanic',point:surfaceCity.buildings.home.arrival,below:false},
+                    {id:'pet-store',name:'Pet Store',description:'Buy and name pets with complete care kits',point:petStore.arrival,parking:petStore.parking,below:false},
+                    {id:'pet-yard',name:'Your pet yard',description:'Feed pets and visit their habitats',point:petYard.arrival,below:false},
+                    {id:'stable',name:'Your stable',description:'Visit your horse and its stable in Meadow City',below:false},
                     {id:'mechanic',name:'Market Street Auto',description:'City mechanic · park your car in the marked service bay',point:surfaceCity.buildings.garage.arrival,below:false},
                     {id:'city',name:'Market Street',description:'Surface city · just outside the greenhouse district gate',point:new THREE.Vector3(55,2,0),below:false},
                     {id:'supermarket',name:supermarket.name,description:'Groceries and drinks',point:supermarket.arrival,parking:supermarket.parking,below:false},
@@ -1071,12 +1077,19 @@
                     {id:'ocean',name:'Blue ocean',description:'Coral basin · white roof portal / Space to return',below:true}
                 ];
                 function teleportTo(id) {
-                    const destination=destinations.find(place=>place.id===id);
+                    let destination=destinations.find(place=>place.id===id);
                     if(!destination)return 'Choose a destination.';
+                    const pets=neighborhood.pets,riding=Boolean(pets.mounted);
+                    if(id==='stable'){
+                        const point=pets.stableArrival();
+                        if(!point)return 'Buy a horse at the Pet Store to visit your stable.';
+                        destination={...destination,point};
+                    }
                     const region=surfaceCity.airport.region(camera.position);
                     if(region==='cabin')return 'Use the aircraft exit after landing.';
-                    if(region==='meadow'&&id!=='meadow-airport')return 'Fly from Meadow Airport to return to Lantern City.';
-                    if(id==='meadow-airport'&&region!=='meadow')return 'Board a flight at Lantern City Airport to reach Meadow City.';
+                    if(region==='meadow'&&id!=='meadow-airport'&&id!=='stable'&&!(riding&&!destination.below))
+                        return 'Fly from Meadow Airport to return to Lantern City.';
+                    if(id==='meadow-airport'&&region!=='meadow'&&!riding)return 'Board a flight at Lantern City Airport to reach Meadow City.';
                     const driving=neighborhood.driving;
                     if(neighborhood.meadow.whiteglass.movingWithPlayer)return 'Wait until you reach the landing.';
                     if(driving.diving)return 'Wait for the car to reach the lake floor.';
@@ -1093,6 +1106,15 @@
                     terraceWater.leave();
                     stopMovement();
                     surfaceCity.adventure.leave();
+                    if(riding&&!destination.below){
+                        setPlayerLayer('surface',performance.now());
+                        const point=destination.parking??(id==='home'?surfaceCity.buildings.home.parking:destination.point);
+                        pets.rideTravel(point.clone().setY(.15));
+                        document.getElementById('current-location').textContent=destination.name;
+                        window.activeNurseryGame?.persistence?.queueSave();
+                        return null;
+                    }
+                    if(riding)pets.dismount();
                     if(driving.driving){
                         const now=performance.now();
                         if(id==='ocean'){
@@ -1100,7 +1122,8 @@
                             driving.faceTravelDirection(new THREE.Vector3(ocean.center.x,ocean.bottomY+6,ocean.center.z-4));
                         } else {
                             const sites=surfaceCity.buildings,point=destination.point.clone();
-                            if(id==='home')point.copy(sites.home.parking);
+                            if(id==='stable')point.z+=1.35;
+                            else if(id==='home')point.copy(sites.home.parking);
                             else if(id==='mechanic')point.copy(sites.garage.service);
                             else if(destination.parking)point.copy(destination.parking);
                             else if(id==='airport'||id==='meadow-airport')point.x+=7;
@@ -1128,7 +1151,7 @@
                             const site=id==='home'?surfaceCity.buildings.home:surfaceCity.buildings.garage;
                             camera.lookAt(new THREE.Vector3(id==='home'?site.x:site.service.x,2,site.z));
                         }
-                        else if(id==='shop'||id==='nursery'||id==='overflow'||id==='greenhouse'||destination.parking)camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,-10)));
+                        else if(id==='shop'||id==='nursery'||id==='overflow'||id==='greenhouse'||id==='pet-yard'||id==='stable'||destination.parking)camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,-10)));
                         else camera.lookAt(camera.position.clone().add(new THREE.Vector3(0,0,10)));
                     }
                     setLakePopup(isBelowLake?'below':'hidden');
@@ -1212,6 +1235,10 @@
                         return;
                     }
                     if(surfaceCity.adventure.queue&&e.code==='KeyE'&&!e.repeat){surfaceCity.adventure.leave();return;}
+                    if(neighborhood.pets.mounted){
+                        if(inputActive)neighborhood.pets.keyDown(e);
+                        return;
+                    }
                     if(neighborhood.driving.driving){
                         if(inputActive)neighborhood.driving.keyDown(e,controls);
                         return;
@@ -1353,7 +1380,7 @@
                             break;
                         case 'KeyG':
                             e.preventDefault();
-                            if(e.repeat||neighborhood.food.held||!lowerMarket.held?.paid&&neighborhood.garage.tryOpen()||city.grab())break;
+                            if(e.repeat||neighborhood.pets.feed(playerLayer())||neighborhood.food.held||!lowerMarket.held?.paid&&neighborhood.garage.tryOpen()||city.grab())break;
                             // Aiming at a nursery slot must place the held pot, not
                             // accidentally interact with nearby cloning equipment.
                             if (lowerMarket.held?.paid && isBelowLake && !isFallingThroughLake &&
@@ -1416,7 +1443,7 @@
                         if(tap&&(isLocked||multiplayer?.play.controlledBy)&&!explorationMenus.blocking&&!isFallingThroughLake&&
                             !jungleTiger.blocksPlayer&&!neighborhood.driving.driving)neighborhood.drops.drop();
                     }
-                    ocean.keys.delete(e.code);terraceWater.keys.delete(e.code);neighborhood.driving.keys.delete(e.code);
+                    ocean.keys.delete(e.code);terraceWater.keys.delete(e.code);neighborhood.driving.keys.delete(e.code);neighborhood.pets.keys.delete(e.code);
                     if(e.code==='Space')ocean.returnKeyHeld=false;
                     if (e.code === 'CapsLock') capsLockHeld = false;
                     if (e.code === 'Space') spaceHeld = false;
@@ -1603,7 +1630,7 @@
                         frameStartPosition.copy(camera.position);
                     }
                     
-                    if(!neighborhood.driving.driving&&ocean.canEnter(camera.position,isBelowLake,isFallingThroughLake,frameAt)&&ocean.enter(frameAt)) {
+                    if(!neighborhood.driving.driving&&!neighborhood.pets.mounted&&ocean.canEnter(camera.position,isBelowLake,isFallingThroughLake,frameAt)&&ocean.enter(frameAt)) {
                         if(moveForward)ocean.keys.add('KeyW');if(moveBackward)ocean.keys.add('KeyS');
                         if(moveLeft)ocean.keys.add('KeyA');if(moveRight)ocean.keys.add('KeyD');
                         moveForward=moveBackward=moveLeft=moveRight=false;isJumping=isCrouching=isSprinting=false;flyMode=false;
@@ -1614,7 +1641,7 @@
                     const swimmingOnTerrace=Boolean(terraceWater.active);
                     if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,canSteer&&!explorationMenus.blocking,
                         multiplayer?.items.solidBoxes('surface',camera.position));
-                    if (!ocean.active && !swimmingOnTerrace && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
+                    if (!ocean.active && !swimmingOnTerrace && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !neighborhood.pets.mounted && !surfaceCity.adventure.riding) {
                         const lakeTransitionActive=updateLakeTransition(Math.min(frameSeconds,.45)*60);
 
                         // Handle fly mode mechanics

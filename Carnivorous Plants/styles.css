@@ -2143,5 +2143,33 @@ body:not(.game-active) {
 .room-stat-range {display:grid;grid-template-columns:1fr auto;gap:4px 12px;}
 .room-stat-range input {grid-column:1/-1;width:100%;margin:0;accent-color:#a5ceaa;}
 .room-stat-range output {font-variant-numeric:tabular-nums;}
+.pet-shop {
+    width:min(92vw,760px);max-height:min(88dvh,680px);margin:auto;padding:clamp(14px,3vw,22px);
+    border:1px solid #829984;border-top:3px solid #d9b675;border-radius:3px;background:#192f28;
+}
+.pet-shop-layout {display:grid;grid-template-columns:1fr minmax(220px,.9fr);gap:18px;margin-top:14px;align-items:start;}
+.pet-catalog {display:grid;gap:5px;max-height:min(55dvh,460px);overflow:auto;padding:3px;scrollbar-color:#849a83 #21382e;}
+.pet-catalog button {display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border-radius:7px;}
+.pet-catalog button span {white-space:nowrap;color:#ead3a5;font-size:.87em;}
+.pet-catalog button[aria-pressed=true] {background:#3a5847;border-color:#d9b675;}
+.pet-order {display:grid;gap:11px;padding:15px;border:1px solid #5c7864;background:#223e32;}
+.pet-order h3 {font:500 1.42rem/1.17 Georgia,serif;color:#f8e7bb;}
+.pet-order label {min-width:0;}
+.pet-order input {width:100%;}
+.pet-order button[type=submit] {justify-self:start;border-radius:7px;background:#e3c689;color:#25352b;font-weight:700;}
+.pet-order button[type=submit]:enabled:hover {background:#ffe3a9;}
+.pet-order [role=status]:empty {display:none;}
+.pet-riding-hud {
+    position:absolute;bottom:18px;left:18px;z-index:24;pointer-events:none;display:grid;gap:2px;
+    width:max-content;max-width:calc(100% - 36px);padding:8px 13px;background:#162d25ed;
+    color:#f4ead2;border:1px solid #a2b094;border-radius:7px;font:600 .86rem system-ui,sans-serif;
+}
+.pet-riding-hud[hidden] {display:none;}
+@media(max-width:610px){
+    .pet-shop-layout {grid-template-columns:1fr;gap:9px;}
+    .pet-catalog {grid-template-columns:repeat(2,minmax(0,1fr));max-height:31dvh;}
+    .pet-catalog button {display:grid;gap:2px;}
+    .pet-order {padding:10px;gap:7px;}
+}
 .city-multiplayer-panel [data-room-admin] .multiplayer-inline {margin-top:6px;flex-wrap:wrap;}
 .city-multiplayer-panel [data-room-admin] .multiplayer-inline span {margin-right:auto;}
