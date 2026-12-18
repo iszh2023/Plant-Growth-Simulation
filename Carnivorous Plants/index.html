@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=server-menu-1">
+    <link rel="stylesheet" href="styles.css?v=loading-tips-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -345,13 +345,17 @@
         <div class="game-load-progress" role="status">
             <span class="game-load-spinner" aria-hidden="true"></span>
             <div>loading<span class="game-load-dots" aria-hidden="true"><span style="--dots-delay:.5s">.</span><span style="--dots-delay:1s">..</span><span style="--dots-delay:1.5s">...</span></span></div>
+            <aside class="game-load-tip" aria-label="Tips and tricks">
+                <strong></strong>
+                <p></p>
+            </aside>
         </div>
         <div class="game-load-failure" hidden>
             <p role="alert">failed to load, please try again later or clear up browser space.</p>
             <button type="button" class="city-primary">Return to menu</button>
         </div>
     </div>
-    <script src="game-loading.js"></script>
+    <script src="game-loading.js?v=loading-tips-1"></script>
     <script src="script.js?v=server-menu-1"></script>
     <script>
         // Initialize game when page loads

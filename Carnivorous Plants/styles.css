@@ -1883,6 +1883,19 @@ body:not(.game-active) {
     font-size: 1.15rem;
 }
 
+.game-load-tip {
+    box-sizing: border-box;
+    width: min(26rem, calc(100vw - 2rem));
+    padding: .9rem 1rem;
+    border: 1px solid #5b7767;
+    border-radius: .6rem;
+    background: #1b342b;
+    font: 400 .95rem/1.5 system-ui, sans-serif;
+}
+
+.game-load-tip strong { color: #ead3a3; }
+.game-load-tip p { margin: .25rem 0 0; }
+
 .game-load-spinner {
     width: 3rem;
     height: 3rem;

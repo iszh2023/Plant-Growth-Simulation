@@ -1,6 +1,23 @@
+const GAME_LOADING_TIPS = [
+    ['Did you know?', 'Press G at Market Street Auto to customize your car.'],
+    ['Tip', 'Earn coins by growing and selling plants.'],
+    ['Did you know?', 'There are hidden tricks all around the city.'],
+    ['Tip', 'Stay on the admins’ good side.'],
+    ['Did you know?', 'Room admins can control other players and kick them from the server.'],
+    ['Tip', 'Order plants on your TV at home. A courier will deliver them to your porch.'],
+    ['Why not?', 'Try driving your car into the underground lake.'],
+    ['Why not?', 'Try teleporting while you’re in your car.'],
+    ['Did you know?', 'There’s another city aboveground. Can you figure out how to get there?'],
+    ['Why not?', 'Try exploring the ocean.'],
+    ['Have you ever wondered?', 'Why is there a shovel at the back of the plant shop?'],
+    ['Why not?', 'Try parkour on the rooftops.'],
+    ['Did you know?', 'There’s a luxury hotel somewhere in the game. See if you can find it.']
+];
+
 const GameLoading = {
     current: null,
     deadlineKey: 'cp_loading_deadline',
+    tipIndex: Math.floor(Math.random() * GAME_LOADING_TIPS.length),
 
     async run(task, deadline = Date.now() + 30000) {
         if (this.current) return false;
@@ -23,6 +40,11 @@ const GameLoading = {
         const priorFocus = document.activeElement;
         const screens = document.querySelectorAll('body > .screen:not([inert]), #load-game-dialog:not([inert])');
         for (const screen of screens) screen.inert = true;
+        const [label, text] = GAME_LOADING_TIPS[this.tipIndex];
+        this.tipIndex = (this.tipIndex + 1) % GAME_LOADING_TIPS.length;
+        const tip = overlay.querySelector('.game-load-tip');
+        tip.querySelector('strong').textContent = label;
+        tip.querySelector('p').textContent = text;
         overlay.hidden = false;
         overlay.focus();
         overlay.classList.remove('load-failed');
