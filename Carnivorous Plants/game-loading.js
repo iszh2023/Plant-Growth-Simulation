@@ -3,7 +3,7 @@ const GAME_LOADING_TIPS = [
     ['Tip', 'Earn coins by growing and selling plants.'],
     ['Did you know:', 'Holding shift makes you faster!'],
     ['Did you know?', 'There are hidden tricks all around the city.'],
-    ['HACK:', "You can get into the amusement park without paying! It's something to do with pressing C..."],
+    ['HACK:', "You can get into the amusement park without paying! It's something to do with pressing V..."],
     ['Tip:', "Stay on the admins' good side or something will happen..."],
     ['Did you know?', 'Room admins can control other players and kick them from the server.'],
     ['Tip', 'Order plants on your TV at home. A courier will deliver them to your porch.'],
