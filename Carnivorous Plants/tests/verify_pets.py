@@ -115,16 +115,47 @@ with sync_playwright() as playwright:
         const turtle=p.entries.find(pet=>pet.species==='turtle');
         const atPhase=phase=>((phase-turtle.id*.13+100)%1)/.000092;
         const swim=p.homeTarget(turtle,atPhase(.25)),bask=p.homeTarget(turtle,atPhase(.85));
-        const bird=p.entries.find(pet=>pet.species==='parrot'),d=n.driving;
-        d.position.copy(n.buildings.home.parking);d.enter();p.positionParrot(bird);
-        const driving=d.driving,offset=bird.actor.root.position.y-d.position.y;
-        d.exit();p.returnHome(bird);
+        const bird=p.entries.find(pet=>pet.species==='parrot'),dog=p.entries.find(pet=>pet.species==='dog'),d=n.driving;
+        const step=layer=>p.update(layer,.016,performance.now(),true);
+        d.position.copy(n.buildings.home.parking);d.enter();step('surface');
+        const hidden=d.driving&&[bird,dog].every(pet=>pet.mode==='follow'&&!pet.actor.root.visible);
+        d.exit();step('surface');
+        const recalled=[bird,dog].every(pet=>pet.actor.root.visible&&pet.actor.root.position.distanceTo(a.camera.position)<3.3);
+        const parking=a.camera.position.clone();
+        a.camera.position.set(n.airport.cabinCenters.economy,2,0);step('surface');
+        const airplane=[bird,dog].every(pet=>pet.actor.root.visible&&pet.environment==='cabin'&&pet.actor.root.position.distanceTo(a.camera.position)<3.3);
+        const water=n.meadow.whiteglass.water,pool=water.basins.find(basin=>basin.id==='pool');
+        a.camera.position.set((pool.minX+pool.maxX)/2,pool.waterY-.32,(pool.minZ+pool.maxZ)/2);
+        water.enter(pool);step('surface');
+        const inPool=[bird,dog].every(pet=>pet.actor.root.visible&&pet.environment==='pool'&&
+            water.over(pool,pet.actor.root.position)&&pet.actor.root.position.y<pool.waterY);
+        water.leave();
+        a.ocean.enter();step('ocean');a.ocean.isolate();
+        const inOcean=p.actors.parent===a.ocean.root&&p.actors.visible&&[bird,dog].every(pet=>
+            pet.actor.root.visible&&pet.environment==='ocean'&&pet.actor.root.position.distanceTo(a.camera.position)<3.3);
+        a.ocean.exit();a.camera.position.copy(parking);step('surface');
+        p.returnHome(bird);
         const roost=p.homeTarget(bird,performance.now());
-        return {driving,offset,roost:roost.point.y,swim:swim.swimming,bask:bask.swimming,water:swim.point.y,land:bask.point.y};
+        return {hidden,recalled,airplane,inPool,inOcean,roost:roost.point.y,
+            swim:swim.swimming,bask:bask.swimming,water:swim.point.y,land:bask.point.y};
     }""")
-    assert behavior["driving"] and behavior["offset"] > 1.55 and behavior["roost"] > .8, behavior
+    assert all(behavior[key] for key in ("hidden", "recalled", "airplane", "inPool", "inOcean")), behavior
+    assert behavior["roost"] > .8, behavior
     assert behavior["swim"] and not behavior["bask"] and behavior["land"] > behavior["water"], behavior
-    print("PASS E calls and returns pets, G fills feeders or drops food, and parrots perch on the player", flush=True)
+    print("PASS pet calls, feeding, car hiding and recall, airplane following, and visible pool and ocean pets", flush=True)
+
+    page.evaluate("""() => {
+        n.setPlayerLayer('surface',performance.now());
+        a.camera.position.set(5,2,9);a.camera.lookAt(5,2,19);
+        window.originalCar=n.driving.position.clone();n.controls.lock();
+    }""")
+    page.keyboard.press("c")
+    assert page.evaluate("a.multiplayer.capture('surface').crouched && n.driving.position.distanceTo(originalCar)<.02")
+    page.keyboard.press("v")
+    assert page.evaluate("a.multiplayer.capture('surface').crouched && n.driving.position.distanceTo(a.camera.position)<5")
+    page.keyboard.press("c")
+    assert page.evaluate("!a.multiplayer.capture('surface').crouched")
+    print("PASS C toggles crouch and V summons the car", flush=True)
 
     page.keyboard.press("t")
     travel.locator('[data-destination="stable"]').click()
@@ -157,6 +188,49 @@ with sync_playwright() as playwright:
         return pets.some(pet=>pet.name==='Clover') &&
             pets.filter(pet=>pet.plant?.userData.bitingHamata&&pet.plant.parent===pet.actor.root).length===2;
     }""")
+    page.evaluate("""() => {
+        window.a=activeNurseryGame;window.p=a.city.neighborhood.pets;
+        window.hungerPet=p.entries.find(pet=>pet.species==='hamster');
+    }""")
+    page.bring_to_front()
+    hunger = page.evaluate("""() => {
+        const start=performance.now();
+        hungerPet.hunger=1;
+        p.pauseHunger(start);
+        for(let second=0;second<=60;second++){
+            const now=start+second*1000;
+            p.updateHunger(now);p.noteHungerActivity(now);
+        }
+        const afterMinute=p.hungerPercent(hungerPet);
+        for(let second=61;second<=95;second++)p.updateHunger(start+second*1000);
+        const atIdle=hungerPet.hunger;
+        for(let second=96;second<=160;second++)p.updateHunger(start+second*1000);
+        const afkStopped=hungerPet.hunger===atIdle;
+        p.pauseHunger();
+        return {afterMinute,afkStopped};
+    }""")
+    assert hunger == {"afterMinute": 99, "afkStopped": True}, hunger
+    page.context.set_offline(True)
+    page.wait_for_function("!navigator.onLine")
+    assert page.evaluate("""() => {
+        const before=hungerPet.hunger,start=performance.now();
+        p.pauseHunger(start);p.noteHungerActivity(start);p.updateHunger(start+1000);
+        p.pauseHunger();
+        return hungerPet.hunger===before;
+    }""")
+    page.context.set_offline(False)
+    page.wait_for_function("navigator.onLine")
+    assert page.evaluate("""() => {
+        const now=performance.now();
+        const plant=p.entries.find(pet=>pet.species==='hamataLarge');
+        const before=p.entries.length;
+        hungerPet.hunger=plant.hunger=.00001;
+        p.pauseHunger(now);p.noteHungerActivity(now);p.updateHunger(now+1000);
+        p.pauseHunger();
+        return p.entries.length===before-2&&!hungerPet.actor.root.parent&&!plant.kit.root.parent&&
+            !a.garden.livingPlants.includes(plant.plant)&&Boolean(p.findPlacement('hamster'));
+    }""")
+    print("PASS real-minute hunger, AFK and offline pauses, and departed pets free a kit space", flush=True)
     assert not errors, errors
     print("PASS names, care kits, and both actual Biting Hamatas survive a collection reload", flush=True)
     browser.close()

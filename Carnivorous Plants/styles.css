@@ -2165,6 +2165,7 @@ body:not(.game-active) {
     color:#f4ead2;border:1px solid #a2b094;border-radius:7px;font:600 .86rem system-ui,sans-serif;
 }
 .pet-riding-hud[hidden] {display:none;}
+.pet-riding-hud meter {width:100%;height:.66rem;accent-color:#a6c88b;}
 @media(max-width:610px){
     .pet-shop-layout {grid-template-columns:1fr;gap:9px;}
     .pet-catalog {grid-template-columns:repeat(2,minmax(0,1fr));max-height:31dvh;}

@@ -265,7 +265,7 @@ class BitingHamata {
                     this.platforms.push(box);
                 }
             }
-            if(!hunt||plant.userData.propagationLocked)continue;
+            if(!hunt||plant.userData.propagationLocked||plant.userData.petBitingScale&&!model.visible)continue;
             plant.getWorldPosition(point);
             for(const key of ['wildBug','wildBigBug']){
                 const bug=bugs[key];

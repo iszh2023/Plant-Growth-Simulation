@@ -14,6 +14,8 @@ const CITY_PETS = {
     hamataSmall: {name:'Biting Hamata',variant:'Small',price:5000,w:2.32,d:1.64,color:0x637842,kit:'Heavy planter, insect feeder, and care station'},
     hamataLarge: {name:'Biting Hamata',variant:'Large',price:10000,w:3.31,d:2.47,color:0x546b3f,kit:'Oversized planter, insect feeder, and care station'}
 };
+const PET_AFK_MILLISECONDS=30000;
+const PET_HUNGER_MILLISECONDS=100*60000;
 
 class CityPets {
     static buildLot(buildings,lot) {
@@ -57,13 +59,60 @@ class CityPets {
         this.entries=[];this.keys=new Set();this.nextId=1;
         this.habitats=new THREE.Group();this.habitats.name='Pet habitats';this.city.surface.root.add(this.habitats);
         this.actors=new THREE.Group();this.actors.name='Owned pets';this.market.scene.add(this.actors);
+        this.installHungerClock();
         this.setupShop();
         this.hud=document.createElement('aside');this.hud.className='pet-riding-hud';this.hud.hidden=true;
-        this.hud.innerHTML='<strong></strong><small>WASD ride · Shift gallop · E dismount</small>';
+        this.hud.innerHTML='<strong></strong><meter min="0" max="100" value="100" aria-label="Horse hunger"></meter><small>WASD ride · Shift gallop · E dismount</small>';
         neighborhood.display.append(this.hud);
     }
 
     get open(){return this.dialog.open;}
+
+    installHungerClock() {
+        this.pauseHunger();
+        const activity=event=>{
+            if(event.isTrusted&&this.canTrackHunger())this.noteHungerActivity(performance.now());
+        };
+        for(const type of ['keydown','pointerdown','pointermove','wheel'])
+            document.addEventListener(type,activity,{capture:true,passive:true});
+        document.addEventListener('visibilitychange',()=>this.pauseHunger());
+        for(const type of ['blur','focus','offline','online'])
+            window.addEventListener(type,()=>this.pauseHunger());
+    }
+
+    canTrackHunger() {
+        const game=window.activeNurseryGame;
+        return game?.city.neighborhood?.pets===this&&!game.paused&&navigator.onLine&&
+            !document.hidden&&document.hasFocus();
+    }
+
+    pauseHunger(now=performance.now()) {
+        this.hungerUpdatedAt=this.hungerActiveUntil=now;
+    }
+
+    noteHungerActivity(now) {
+        if(now>=this.hungerActiveUntil)this.hungerUpdatedAt=now;
+        this.hungerActiveUntil=now+PET_AFK_MILLISECONDS;
+    }
+
+    updateHunger(now) {
+        const previous=this.hungerUpdatedAt;
+        this.hungerUpdatedAt=now;
+        if(!this.canTrackHunger()||now-previous>3000)return;
+        const active=Math.max(0,Math.min(now,this.hungerActiveUntil)-previous);
+        if(!active||!this.entries.length)return;
+        const expired=[];
+        for(const pet of this.entries){
+            pet.hunger=Math.max(0,pet.hunger-active/PET_HUNGER_MILLISECONDS);
+            if(pet.hunger<=1e-9)expired.push(pet);
+        }
+        if(!expired.length)return;
+        for(const pet of expired)this.removePet(pet);
+        const message=expired.length===1?expired[0].name+' ran out of food and left.':expired.length+' pets ran out of food and left.';
+        this.city.notice('Pet left',message);
+        if(this.open)this.refreshOrder();
+        window.activeNurseryGame?.persistence?.queueSave();
+    }
 
     setupShop() {
         const {x,z,counter}=this.shop,rig=this.n.residents;
@@ -202,7 +251,7 @@ class CityPets {
         const spec=CITY_PETS[data.species],kit=this.models.kit(data.species,spec);
         kit.root.position.copy(placement.point);this.habitats.add(kit.root);
         const pet={...data,kit,home:placement.point,mode:data.mode==='follow'?'follow':'home',
-            hunger:data.hunger??1,nextMove:0,phase:0};
+            hunger:THREE.MathUtils.clamp(data.hunger??1,0,1),nextMove:0};
         pet.actor=pet.species.startsWith('hamata')?this.makeHamata(pet,plant):this.models.make(pet.species);
         this.actors.add(pet.actor.root);
         if(pet.species==='dog'){
@@ -210,7 +259,11 @@ class CityPets {
             pet.leash=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x57382b}));
             pet.leash.frustumCulled=false;pet.leash.visible=false;this.actors.add(pet.leash);
         }
-        pet.tag=this.createTag(pet.name);pet.tag.position.set(0,1.65,0);kit.root.add(pet.tag);
+        pet.tag=this.createTag();pet.tag.position.set(0,1.86,0);kit.root.add(pet.tag);
+        pet.followTag=new THREE.Sprite(pet.tag.material);
+        pet.followTag.scale.copy(pet.tag.scale);pet.followTag.position.y=pet.plant?1.9:pet.species==='horse'?2.55:1.22;
+        pet.followTag.visible=false;pet.actor.root.add(pet.followTag);
+        this.refreshHungerTag(pet);
         this.entries.push(pet);
         this.returnHome(pet);
         if(data.mode==='follow'&&pet.species!=='cat'){pet.mode='follow';pet.needsRecall=true;}
@@ -236,15 +289,44 @@ class CityPets {
         return {root};
     }
 
-    createTag(name) {
-        const canvas=document.createElement('canvas');canvas.width=384;canvas.height=76;
-        const ctx=canvas.getContext('2d');
-        ctx.fillStyle='#13271e';ctx.fillRect(0,3,384,70);
-        ctx.strokeStyle='#91ad8f';ctx.lineWidth=4;ctx.strokeRect(2,5,380,66);
-        ctx.fillStyle='#fff0ce';ctx.font='bold 31px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(name,192,38,350);
+    createTag() {
+        const canvas=document.createElement('canvas');canvas.width=384;canvas.height=112;
         const material=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false});
-        const sprite=new THREE.Sprite(material);sprite.scale.set(1.82,.36,1);return sprite;
+        const sprite=new THREE.Sprite(material);sprite.scale.set(1.82,.53,1);return sprite;
+    }
+
+    hungerPercent(pet) {return Math.max(0,Math.ceil(pet.hunger*100-1e-8));}
+
+    refreshHungerTag(pet) {
+        const hunger=this.hungerPercent(pet);
+        if(pet.displayedHunger===hunger)return;
+        pet.displayedHunger=hunger;
+        const map=pet.tag.material.map,canvas=map.image;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#13271e';ctx.fillRect(0,0,384,112);
+        ctx.strokeStyle='#91ad8f';ctx.lineWidth=4;ctx.strokeRect(2,2,380,108);
+        ctx.fillStyle='#fff0ce';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(pet.name,192,28,345);
+        ctx.font='23px system-ui';ctx.fillText('Hunger '+hunger+'%',192,64);
+        ctx.fillStyle='#405345';ctx.fillRect(26,85,332,11);
+        ctx.fillStyle=hunger<=25?'#db9165':'#a6c88b';ctx.fillRect(26,85,332*hunger/100,11);
+        map.needsUpdate=true;
+    }
+
+    removePet(pet) {
+        if(pet===this.mounted)this.dismount();
+        this.actors.remove(pet.actor.root);this.habitats.remove(pet.kit.root);
+        if(pet.dish)this.actors.remove(pet.dish.root);
+        if(pet.leash){
+            this.actors.remove(pet.leash);pet.leash.geometry.dispose();pet.leash.material.dispose();
+        }
+        pet.tag.material.map.dispose();pet.tag.material.dispose();
+        if(pet.plant){
+            const garden=this.city.garden;
+            garden.livingPlants=garden.livingPlants.filter(plant=>plant!==pet.plant);
+            garden.growingPlants=garden.growingPlants.filter(state=>state.plant!==pet.plant);
+        }
+        this.entries.splice(this.entries.indexOf(pet),1);
     }
 
     kitTarget(pet) {
@@ -261,8 +343,8 @@ class CityPets {
         visible(this.shop.counter,'pet-shop','E · Browse pets and care kits',3.35);
         for(const pet of this.entries){
             const action=pet.species==='cat'?'Call over':pet.mode==='follow'?'Send home':pet.species==='dog'?'Go for a walk':'Call to your side';
-            const hunger=pet.hunger<.25?' · Hungry':'';
-            visible(this.kitTarget(pet),'pet-kit','E · '+action+' · '+pet.name+hunger+' · G feed',3.65,pet);
+            const hunger=this.hungerPercent(pet);
+            visible(this.kitTarget(pet),'pet-kit','E · '+action+' · '+pet.name+' · Hunger '+hunger+'% · G feed',3.65,pet);
             if(pet.species==='horse')visible(pet.actor.root.position.clone().add(new THREE.Vector3(0,1.37,0)),
                 'pet-mount','E · Ride '+pet.name,3.18,pet);
         }
@@ -340,25 +422,32 @@ class CityPets {
         const side=new THREE.Vector3(-forward.z,0,forward.x);
         const sign=index%2?-1:1;
         point.addScaledVector(forward,-(.78+Math.floor(index/2)*.61)).addScaledVector(side,sign*(1.02+(index%3)*.21));
-        if(layer==='surface'){
+        const basin=layer==='surface'?this.n.meadow.whiteglass.water.active:null;
+        if(basin){
+            point.x=THREE.MathUtils.clamp(point.x,basin.minX+.32,basin.maxX-.32);
+            point.z=THREE.MathUtils.clamp(point.z,basin.minZ+.32,basin.maxZ-.32);
+            point.y=THREE.MathUtils.clamp(camera.position.y-.48,basin.base+.22,basin.waterY-.16);
+        }else if(layer==='ocean'){
+            const ocean=this.city.ocean;
+            const dx=point.x-ocean.center.x,dz=point.z-ocean.center.z,reach=Math.hypot(dx,dz);
+            if(reach>ocean.radius-1.25){
+                const scale=(ocean.radius-1.25)/reach;
+                point.x=ocean.center.x+dx*scale;point.z=ocean.center.z+dz*scale;
+            }
+            point.y=THREE.MathUtils.clamp(camera.position.y-.62,ocean.bottomY+.27,ocean.topY-.45);
+        }else if(layer==='surface'){
+            this.n.airport.constrain(point);
             const height=this.n.buildings.floorAt(point,2);
             point.y=Math.max(.04,height+.03);
-        }else point.y-=layer==='ocean'?.82:1.82;
+        }else point.y-=1.82;
         return point;
     }
 
     positionParrot(pet) {
-        const root=pet.actor.root,d=this.n.driving,{camera}=this.city;
-        if(d.driving){
-            const style=CITY_CAR_STYLES[d.car.root.userData.vehicleStyle];
-            d.car.root.updateWorldMatrix(true,false);
-            root.position.copy(d.car.root.localToWorld(new THREE.Vector3(d.car.wide*.48,(style?.roof??1.83)+.10,-.45)));
-            root.rotation.y=d.heading;
-        }else{
-            const forward=camera.getWorldDirection(new THREE.Vector3());
-            root.position.copy(camera.localToWorld(new THREE.Vector3(.61,-.83,-.74)));
-            root.rotation.y=Math.atan2(forward.x,forward.z);
-        }
+        const root=pet.actor.root,{camera}=this.city;
+        const forward=camera.getWorldDirection(new THREE.Vector3());
+        root.position.copy(camera.localToWorld(new THREE.Vector3(.61,-.83,-.74)));
+        root.rotation.y=Math.atan2(forward.x,forward.z);
     }
 
     walkPet(pet,target,dt,speed,layer,solid) {
@@ -413,23 +502,33 @@ class CityPets {
         return {point:pet.goal,speed:species==='parrot'?1.6:species==='horse'?1.2:.78};
     }
 
-    updatePet(pet,index,layer,dt,now) {
+    updatePet(pet,index,travel,dt,now) {
+        const {layer,environment,inCar}=travel;
         const {actor,home,kit,species}=pet,p=actor.root.position;
+        this.refreshHungerTag(pet);
         kit.root.visible=layer==='surface';
         pet.tag.visible=home.distanceToSquared(this.city.camera.position)<16*16;
-        if(pet===this.mounted)return;
+        if(pet===this.mounted){pet.followTag.visible=false;return;}
         const following=pet.mode==='follow';
+        if(following&&inCar){
+            actor.root.visible=false;pet.needsRecall=true;
+            if(pet.leash)pet.leash.visible=false;
+            return;
+        }
+        const swimmingWithPlayer=environment==='pool'||layer==='ocean';
+        const onShoulder=following&&species==='parrot'&&!swimmingWithPlayer&&environment!=='cabin';
         actor.root.visible=Boolean(layer&&(following||layer==='surface'));
-        if(pet.leash)pet.leash.visible=following&&layer==='surface'&&!this.n.driving.driving&&!this.mounted;
+        pet.followTag.visible=following&&!onShoulder&&actor.root.visible;
+        if(pet.leash)pet.leash.visible=following&&layer==='surface'&&!swimmingWithPlayer&&!this.mounted;
         if(pet.dish)pet.dish.root.visible=layer==='surface'&&Boolean(pet.foodPoint);
         if(!actor.root.visible||!following&&home.distanceToSquared(this.city.camera.position)>65*65)return;
-        if(following&&species==='parrot'){this.positionParrot(pet);this.models.animate(actor,dt,false);return;}
+        if(onShoulder){this.positionParrot(pet);this.models.animate(actor,dt,false);return;}
         let flying=false,swimming=false,moving=false,eating=false;
-        if(following&&(pet.needsRecall||pet.layer!==layer||p.distanceToSquared(this.city.camera.position)>17*17)){
+        if(following&&(pet.needsRecall||pet.environment!==environment||p.distanceToSquared(this.city.camera.position)>17*17)){
             p.copy(this.playerSide(index,layer));pet.needsRecall=false;
         }
-        pet.layer=layer;
-        if(pet.foodPoint&&layer==='surface'&&(!following||pet.dish)){
+        pet.environment=environment;
+        if(pet.foodPoint&&layer==='surface'&&(!following||pet.dish&&p.distanceToSquared(pet.foodPoint)<36&&!swimmingWithPlayer)){
             const target=pet.foodPoint.clone();
             if(!pet.dish)target.y=home.y+kit.petY;
             moving=this.walkPet(pet,target,dt,1.25,layer,Boolean(pet.dish));
@@ -444,9 +543,10 @@ class CityPets {
             }
         }else if(following){
             const point=this.playerSide(index,layer);
-            flying=species==='parakeet';swimming=layer==='ocean';
-            if(flying)point.y+=1.06;
-            moving=this.walkPet(pet,point,dt,Math.max(2.35,p.distanceTo(point)*2.3),layer,!flying);
+            swimming=swimmingWithPlayer;
+            flying=!swimming&&['parakeet','parrot'].includes(species);
+            if(flying)point.y+=environment==='cabin'?.70:1.06;
+            moving=this.walkPet(pet,point,dt,Math.max(2.35,p.distanceTo(point)*2.3),layer,!flying&&!swimming);
         }else if(!pet.plant){
             const goal=this.homeTarget(pet,now);
             flying=species==='parrot'||species==='parakeet'&&Math.abs(p.y-goal.point.y)>.1;
@@ -454,7 +554,6 @@ class CityPets {
             moving=this.walkPet(pet,goal.point,dt,goal.speed,layer,['dog','cat'].includes(species));
             if(species==='parrot'&&p.distanceToSquared(goal.point)<.065)flying=false;
         }
-        pet.hunger=Math.max(0,pet.hunger-dt/(WorldClock.cycleSeconds*2));
         if(!pet.plant)this.models.animate(actor,dt,moving,{flying,swimming,working:eating});
         if(pet.leash?.visible){
             actor.root.updateWorldMatrix(true,false);
@@ -531,10 +630,15 @@ class CityPets {
         }
         this.models.animate(pet.actor,dt,Math.abs(this.rideSpeed)>.25);
         this.hud.querySelector('strong').textContent=pet.name+' · '+Math.round(Math.abs(this.rideSpeed)*3.6)+' km/h';
+        this.hud.querySelector('meter').value=this.hungerPercent(pet);
         this.rideCamera(dt);
     }
 
     update(layer,dt,now,locked) {
+        this.updateHunger(now);
+        const parent=layer==='ocean'?this.city.ocean.root:this.market.scene;
+        if(this.actors.parent!==parent)parent.add(this.actors);
+        this.actors.visible=Boolean(layer);
         if(this.mounted&&layer==='surface')this.updateRide(dt,locked&&!this.n.menus.blocking);
         const shopNear=layer==='surface'&&this.shop.counter.distanceToSquared(this.city.camera.position)<31*31;
         this.clerk.root.visible=shopNear;
@@ -542,12 +646,15 @@ class CityPets {
             this.city.residents.animate(this.clerk,false,dt,now);
             for(const animal of this.showroom)this.models.animate(animal,dt,false);
         }
+        const environment=layer==='surface'?(this.n.meadow.whiteglass.water.active?'pool':
+            this.n.airport.region(this.city.camera.position)==='cabin'?'cabin':'surface'):layer;
+        const travel={layer,environment,inCar:this.n.driving.driving};
         let follower=0;
-        for(const pet of this.entries)this.updatePet(pet,pet.mode==='follow'?follower++:0,layer,dt,now);
+        for(const pet of this.entries)this.updatePet(pet,pet.mode==='follow'?follower++:0,travel,dt,now);
     }
 
     snapshot(save) {
-        return {nextId:this.nextId,entries:this.entries.map(pet=>({
+        return {hungerVersion:1,nextId:this.nextId,entries:this.entries.map(pet=>({
             id:pet.id,species:pet.species,name:pet.name,area:pet.area,slot:pet.slot,mode:pet.mode,hunger:pet.hunger,
             foodPoint:pet.foodPoint?.toArray(),plant:pet.plant&&save?save.id(pet.plant):null
         }))};
@@ -562,7 +669,7 @@ class CityPets {
         for(const info of data.entries||[]){
             if(!CITY_PETS[info.species])continue;
             const placement=this.spaces(info.species).find(space=>space.area===info.area&&space.slot===info.slot);
-            if(placement)this.addPet(info,placement,save?.plants.get(info.plant));
+            if(placement)this.addPet({...info,hunger:data.hungerVersion===1?info.hunger:1},placement,save?.plants.get(info.plant));
         }
     }
 }

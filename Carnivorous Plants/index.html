@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>City Life Sim</title>
-    <link rel="stylesheet" href="styles.css?v=city-pets-1">
+    <link rel="stylesheet" href="styles.css?v=pet-care-1">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.20.0/cannon.min.js"></script>
@@ -34,7 +34,7 @@
     <script src="ocean-life.js?v=reef-impact-1"></script>
     <script src="ocean-layer.js?v=admin-controls-1"></script>
     <script src="nepenthes-vines.js?v=biting-hamata-1"></script>
-    <script src="field-guide.js?v=city-pets-1"></script>
+    <script src="field-guide.js?v=pet-care-1"></script>
     <script src="exploration-menus.js?v=city-pets-1"></script>
     <script src="plant-storage.js?v=biting-hamata-1"></script>
     <script src="city-buildings.js?v=city-pets-1"></script>
@@ -49,11 +49,11 @@
     <script src="adventure-park.js?v=window-pursuit-1"></script>
     <script src="surface-city.js?v=window-pursuit-1"></script>
     <script src="city-residents.js?v=reef-impact-1"></script>
-    <script src="ocean-treasure.js?v=city-pets-1"></script>
+    <script src="ocean-treasure.js?v=pet-care-1"></script>
     <script src="city-life.js?v=city-pets-1"></script>
     <script src="city-vehicles.js?v=license-plate-1"></script>
     <script src="city-pet-models.js?v=city-pets-1"></script>
-    <script src="city-pets.js?v=city-pets-1"></script>
+    <script src="city-pets.js?v=pet-care-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin-code.js?v=room-badges-1"></script>
     <script src="city-admin.js?v=player-stats-1"></script>
@@ -1246,6 +1246,12 @@
                     if(e.code==='Space'&&ocean.returnKeyHeld){e.preventDefault();return;}
                     if(ocean.active&&e.code==='Space'){ocean.keyDown(e);return;}
                     if (!inputActive) return;
+                    if(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+                        e.preventDefault();
+                        if(!e.repeat&&!isFallingThroughLake&&!jungleTiger.blocksPlayer)
+                            neighborhood.driving.summon(playerLayer(),performance.now());
+                        return;
+                    }
                     if(terraceWater.active){
                         if(e.code==='KeyQ'&&!e.repeat)neighborhood.encounters.batKey();
                         else if(e.code==='KeyF'&&!e.repeat)atmosphere.toggleFlashlight();
@@ -1255,12 +1261,8 @@
                     if(e.code==='KeyC'&&!ocean.active&&!isFallingThroughLake){
                         e.preventDefault();
                         if(e.repeat||jungleTiger.knockdown)return;
-                        const crouch=e.shiftKey||isCrouching||isBelowLake&&
-                            (jungleTiger.mode==='pounce'||lowerJungle.fogAmount(camera.position)>.1);
-                        if(crouch){
-                            camera.position.y+=isCrouching?.8:-.8;
-                            isCrouching=!isCrouching;
-                        }else if(!jungleTiger.blocksPlayer)neighborhood.driving.summon(playerLayer(),performance.now());
+                        camera.position.y+=isCrouching?.8:-.8;
+                        isCrouching=!isCrouching;
                         return;
                     }
                     if(e.code==='KeyD'&&(dropPressedAt!==null||(!e.repeat&&neighborhood.drops.holding()))){
@@ -1740,7 +1742,8 @@
                         if(this.paused)return;
                         if(save)this.persistence?.save();
                         multiplayer?.setAway();
-                        this.paused=true;this.pausedAt=performance.now();explorationMenus.hide();controls.unlock();
+                        this.paused=true;this.pausedAt=performance.now();neighborhood.pets.pauseHunger(this.pausedAt);
+                        explorationMenus.hide();controls.unlock();
                         ocean.keys.clear();terraceWater.keys.clear();
                         moveForward=moveBackward=moveLeft=moveRight=false;spaceHeld=capsLockHeld=false;
                         if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -1748,6 +1751,7 @@
                     resume() {
                         if(this.paused) {
                             const now=performance.now(),elapsed=now-this.pausedAt;
+                            neighborhood.pets.pauseHunger(now);
                             atmosphere.startedAt+=elapsed;lifecycle.lastUpdate=now;
                             for(const plant of surfaceGarden.livingPlants) {
                                 const state=plant.growthState;state.startedAt+=elapsed;state.lastGrowthAt=now;
