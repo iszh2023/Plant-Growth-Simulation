@@ -11,7 +11,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
     <script src="realistic-world.js"></script>
     <script src="realistic-plants.js"></script>
-    <script src="world-collision.js?v=public-item-contact-1"></script>
+    <script src="world-collision.js?v=roof-jumping-1"></script>
     <script src="plant-varieties.js?v=biting-hamata-1"></script>
     <script src="botanical-models.js?v=bog-travel-1"></script>
     <script src="temperate-plants.js?v=bog-travel-1"></script>
@@ -20,7 +20,7 @@
     <script src="nursery-shop.js?v=city-life-1"></script>
     <script src="surface-garden.js?v=public-item-contact-1"></script>
     <script src="nursery-layout.js"></script>
-    <script src="backup-greenhouse.js?v=private-nursery-1"></script>
+    <script src="backup-greenhouse.js?v=roof-jumping-1"></script>
     <script src="lower-market.js?v=public-item-contact-1"></script>
     <script src="lower-jungle.js?v=bog-travel-1"></script>
     <script src="jungle-bugs.js?v=biting-hamata-1"></script>
@@ -37,24 +37,24 @@
     <script src="field-guide.js?v=reef-impact-1"></script>
     <script src="exploration-menus.js?v=multiplayer-1"></script>
     <script src="plant-storage.js?v=biting-hamata-1"></script>
-    <script src="city-buildings.js?v=reef-impact-1"></script>
+    <script src="city-buildings.js?v=roof-jumping-1"></script>
     <script src="city-lodging.js?v=reef-impact-1"></script>
     <script src="whiteglass-lift.js"></script>
     <script src="whiteglass-water.js?v=public-item-contact-1"></script>
     <script src="whiteglass-hotel.js?v=reef-impact-1"></script>
-    <script src="meadow-housing.js?v=reef-impact-1"></script>
+    <script src="meadow-housing.js?v=roof-jumping-1"></script>
     <script src="city-airport.js?v=reef-impact-1"></script>
-    <script src="city-services.js"></script>
+    <script src="city-services.js?v=roof-jumping-1"></script>
     <script src="park-attractions.js?v=reef-impact-1"></script>
     <script src="adventure-park.js?v=reef-impact-1"></script>
-    <script src="surface-city.js?v=reef-impact-1"></script>
+    <script src="surface-city.js?v=roof-jumping-1"></script>
     <script src="city-residents.js?v=reef-impact-1"></script>
     <script src="ocean-treasure.js?v=shared-play-1"></script>
     <script src="city-life.js?v=biting-hamata-1"></script>
     <script src="city-vehicles.js?v=shared-play-1"></script>
     <script src="city-trunk.js?v=city-life-2"></script>
     <script src="city-admin-code.js?v=room-badges-1"></script>
-    <script src="city-admin.js?v=admin-controls-1"></script>
+    <script src="city-admin.js?v=roof-jumping-1"></script>
     <script src="city-garage.js?v=shared-play-1"></script>
     <script src="city-streets.js?v=reef-impact-1"></script>
     <script src="food-models.js?v=reef-impact-1"></script>
@@ -859,7 +859,7 @@
                 function updateBreathingBubbles() {
                     const underwater = isBelowLake ||
                         (isFallingThroughLake && camera.position.y < blueLakeSurfaceY);
-                    breathingBubbles.visible = underwater && !isDead;
+                    breathingBubbles.visible = underwater ;
                     if (!breathingBubbles.visible) return;
 
                     const elapsed = performance.now() / 1000;
@@ -903,7 +903,13 @@
                 function getGroundLevel() {
                     const eyeHeight=isCrouching?1.2:2;
                     const step=lowerMarket.backup.stairFloor(camera.position,eyeHeight);
-                    const base=step??(isBelowLake?hiddenPlotSurfaceY:surfaceCity.buildings.floorAt(camera.position,eyeHeight));
+                    let base=step??(isBelowLake?hiddenPlotSurfaceY:surfaceCity.buildings.floorAt(camera.position,eyeHeight));
+                    if(isBelowLake){
+                        const origin=lowerMarket.root.position,local=camera.position.clone().sub(origin);
+                        base=WorldCollision.groundAt(local,lowerMarket.colliders,surfaceGarden.playerRadius,eyeHeight,base-origin.y)+origin.y;
+                    }else{
+                        base=WorldCollision.groundAt(camera.position,surfaceGarden.colliders,surfaceGarden.playerRadius,eyeHeight,base);
+                    }
                     const floor=window.activeNurseryGame?.city.biting.floorAt(camera.position,eyeHeight,base)??base;
                     return eyeHeight+(multiplayer?.items.floorAt(playerLayer(),camera.position,eyeHeight,floor)??floor);
                 }
@@ -929,7 +935,6 @@
                     lakeFallSpeed = 0;
                     playerVelocity.y = 0;
                     flyHeight = 2;
-                    maxFallHeight = 0;
                     lakeEntryCooldownUntil = performance.now() + 1500;
                     document.getElementById('current-location').textContent = 'Hidden Lake Shore';
                     setLakePopup('hidden');
@@ -983,10 +988,7 @@
                 // FLY MODE CONTROLS
                 let flyMode = false;
                 let flyHeight = 0;
-                let maxFallHeight = null, jumpLaunchY = null;
                 const maxFlyHeight = 50; // Maximum altitude
-                const fallDamageHeight = 10; // Height that causes fall damage
-                let isDead = false;
                 
                 // Mouse lock controls
                 const controls = new THREE.PointerLockControls(camera, document.body);
@@ -1023,7 +1025,7 @@
                     moveForward=moveBackward=moveLeft=moveRight=false;
                     dropPressedAt=null;
                     isJumping=isCrouching=isSprinting=false;capsLockHeld=spaceHeld=false;
-                    playerVelocity.x=playerVelocity.y=playerVelocity.z=0;maxFallHeight=jumpLaunchY=null;
+                    playerVelocity.x=playerVelocity.y=playerVelocity.z=0;
                 }
                 await loading.checkpoint();
                 const surfaceCity=new SurfaceCity(scene,surfaceGarden),terraceWater=surfaceCity.meadow.whiteglass.water;
@@ -1062,7 +1064,6 @@
                     if(plantSeeds.isComplimentaryHeld())return 'Complimentary seeds cannot leave the nursery. Sow on their matching table, or return the tray at the seed drawer.';
                     if(jungleTiger.blocksPlayer||neighborhood.encounters.push)return 'Wait until you have recovered.';
                     if(driving.ramp)return 'Wait until the car reaches the landing.';
-                    if(isDead)return 'Wait until you respawn.';
                     if(driving.borrowed){
                         driving.exit();
                         if(driving.borrowed)return 'Move to an open spot to get out.';
@@ -1094,7 +1095,7 @@
                         return null;
                     }
                     if(ocean.active)ocean.exit();
-                    isBelowLake=destination.below;isFallingThroughLake=false;lakeFallSpeed=0;flyMode=false;maxFallHeight=0;
+                    isBelowLake=destination.below;isFallingThroughLake=false;lakeFallSpeed=0;flyMode=false;
                     lakeEntryCooldownUntil=performance.now()+1800;jungleTiger.contactGraceUntil=performance.now()+3000;
                     if(id==='ocean')ocean.enter();
                     else {
@@ -1124,7 +1125,7 @@
                     if(layer!=='ocean'&&ocean.active)ocean.exit(now);
                     isBelowLake=layer!=='surface';isFallingThroughLake=false;lakeFallSpeed=0;
                     isJumping=isCrouching=flyMode=false;playerVelocity.y=0;
-                    maxFallHeight=0;lakeEntryCooldownUntil=now+1800;jungleTiger.contactGraceUntil=now+3300;
+                    lakeEntryCooldownUntil=now+1800;jungleTiger.contactGraceUntil=now+3300;
                     setLakePopup(layer==='lower'?'vehicle':'hidden');
                     document.getElementById('current-location').textContent=layer==='lower'?'Under the lake':
                         layer==='ocean'?'Ocean':'Greenhouse gardens';
@@ -1132,9 +1133,9 @@
                 neighborhood=new CityNeighborhood({city,display:gameDisplay,controls,menus:explorationMenus,stopMovement,
                     lake:dropLakeCenter,lakeRadius:dropLakeRadius,playerLayer,setPlayerLayer});
                 const plantStorage=new PlantStorage({market:lowerMarket,display:gameDisplay,controls,
-                    menus:explorationMenus,stopMovement,canUse:()=>!isFallingThroughLake&&!isDead&&!jungleTiger.blocksPlayer&&!neighborhood.driving.driving});
+                    menus:explorationMenus,stopMovement,canUse:()=>!isFallingThroughLake&&!jungleTiger.blocksPlayer&&!neighborhood.driving.driving});
                 lowerMarket.departmentStore.connect({display:gameDisplay,controls,menus:explorationMenus,stopMovement,
-                    canUse:()=>!isFallingThroughLake&&!isDead&&!jungleTiger.blocksPlayer});
+                    canUse:()=>!isFallingThroughLake&&!jungleTiger.blocksPlayer});
                 
                 // Enhanced object interaction with debugging
                 function findNearestObject(playerPos, scene) {
@@ -1204,7 +1205,7 @@
                         else terraceWater.keyDown(e);
                         return;
                     }
-                    if(e.code==='KeyC'&&!ocean.active&&!isFallingThroughLake&&!isDead){
+                    if(e.code==='KeyC'&&!ocean.active&&!isFallingThroughLake){
                         e.preventDefault();
                         if(e.repeat||jungleTiger.knockdown)return;
                         const crouch=e.shiftKey||isCrouching||isBelowLake&&
@@ -1291,7 +1292,6 @@
                                 if(velocity>0){
                                     isJumping=true;
                                     playerVelocity.y=velocity;
-                                    maxFallHeight=jumpLaunchY=camera.position.y;
                                 }
                             }
                             break;
@@ -1299,12 +1299,10 @@
                             e.preventDefault();
                             if (isBelowLake || isFallingThroughLake) break;
                             flyMode = !flyMode;
-                            jumpLaunchY=null;
                             if (flyMode) {
                                 console.log('🚀🚀🚀 FLY MODE ON! 🚀🚀🚀');
                                 console.log('Height:', camera.position.y);
                                 flyHeight = camera.position.y;
-                                maxFallHeight = camera.position.y;
                                 // COMPLETELY STOP ALL PHYSICS IN FLY MODE
                                 isJumping = false;
                                 playerVelocity.y = 0;
@@ -1313,7 +1311,6 @@
                             } else {
                                 console.log('💥💥💥 FLY MODE OFF - RESTORING NORMAL PHYSICS! 💥💥💥');
                                 console.log('Starting fall from height:', camera.position.y);
-                                maxFallHeight = camera.position.y;
                                 
                                 isJumping=camera.position.y-getGroundLevel()>.12;
                                 playerVelocity.y=0;
@@ -1396,7 +1393,7 @@
                     if(e.code==='KeyD'&&dropPressedAt!==null){
                         const tap=performance.now()-dropPressedAt<215;
                         dropPressedAt=null;
-                        if(tap&&(isLocked||multiplayer?.play.controlledBy)&&!explorationMenus.blocking&&!isFallingThroughLake&&!isDead&&
+                        if(tap&&(isLocked||multiplayer?.play.controlledBy)&&!explorationMenus.blocking&&!isFallingThroughLake&&
                             !jungleTiger.blocksPlayer&&!neighborhood.driving.driving)neighborhood.drops.drop();
                     }
                     ocean.keys.delete(e.code);terraceWater.keys.delete(e.code);neighborhood.driving.keys.delete(e.code);
@@ -1459,48 +1456,25 @@
                         }
                         isJumping=true;
                         playerVelocity.y=0;
-                        maxFallHeight=previous.y;
-                        jumpLaunchY=null;
                     }
                     const gravity=.035;
                     const travel=playerVelocity.y*frames-gravity*frames*frames/2;
                     playerVelocity.y=Math.max(-1.55,playerVelocity.y-gravity*frames);
                     const fromY=camera.position.y;
-                    maxFallHeight=Math.max(maxFallHeight??fromY,fromY+Math.max(0,travel));
                     const descending=travel<=0;
                     camera.position.y=descending&&floor<=fromY+.08?Math.max(floor,fromY+travel):fromY+travel;
                     return descending;
                 }
 
-                function land() {
-                    const distance=(jumpLaunchY??maxFallHeight??camera.position.y)-camera.position.y;
+                function land(floor) {
+                    if(Math.abs(camera.position.y-floor)<=WorldCollision.floorTolerance)camera.position.y=floor;
                     isJumping=false;
                     playerVelocity.y=0;
-                    maxFallHeight=jumpLaunchY=null;
-                    if(distance<=fallDamageHeight)return;
-                    const respawn=isBelowLake?destinations.find(place=>place.id==='plaza').point.clone():
-                        surfaceCity.airport.region(camera.position)==='meadow'?
-                            surfaceCity.airport.hubs[1].arrival.clone().add(new THREE.Vector3(0,0,-4)):new THREE.Vector3(0,2,5);
-                    isDead=true;
-                    stopMovement();
-                    document.body.style.background='black';
-                    const message=document.createElement('div');
-                    Object.assign(message.style,{position:'fixed',top:'50%',left:'50%',transform:'translate(-50%, -50%)',
-                        color:'red',fontSize:'3em',fontWeight:'bold',zIndex:'10000',textAlign:'center'});
-                    message.innerHTML='*oops.<br>try not to go so high next time!*';
-                    document.body.appendChild(message);
-                    setTimeout(()=>{
-                        message.remove();
-                        document.body.style.background='';
-                        camera.position.copy(respawn);
-                        flyHeight=respawn.y;
-                        isDead=flyMode=false;
-                    },3000);
                 }
 
                 // FLY MODE MECHANICS
                 function handleFlyMode() {
-                    if (flyMode && !isDead) {
+                    if (flyMode) {
                         // Get camera's look direction for fly controls
                         const lookDirection = new THREE.Vector3();
                         camera.getWorldDirection(lookDirection);
@@ -1598,7 +1572,7 @@
                     groundCover.update(isBelowLake, camera.position, frameAt);
                     const frameStartPosition = camera.position.clone();
                     const tigerWasBlocking = jungleTiger.blocksPlayer;
-                    jungleTiger.update(isBelowLake && !ocean.active && !isFallingThroughLake && !isDead && !neighborhood.driving.driving, canSteer, frameAt, isCrouching);
+                    jungleTiger.update(isBelowLake && !ocean.active && !isFallingThroughLake && !neighborhood.driving.driving, canSteer, frameAt, isCrouching);
                     if (jungleTiger.blocksPlayer || tigerWasBlocking) {
                         moveForward = moveBackward = moveLeft = moveRight = false;
                         isJumping = isSprinting = false;
@@ -1620,7 +1594,7 @@
                     const swimmingOnTerrace=Boolean(terraceWater.active);
                     if(swimmingOnTerrace)terraceWater.move(movementFrameScale/60,canSteer&&!explorationMenus.blocking,
                         multiplayer?.items.solidBoxes('surface',camera.position));
-                    if (!ocean.active && !swimmingOnTerrace && !isDead && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
+                    if (!ocean.active && !swimmingOnTerrace && !jungleTiger.blocksPlayer && !neighborhood.encounters.push && !neighborhood.airport.sleeping() && !neighborhood.seated && !neighborhood.meadow.whiteglass.movingWithPlayer && !neighborhood.driving.driving && !surfaceCity.adventure.riding) {
                         const lakeTransitionActive=updateLakeTransition(Math.min(frameSeconds,.45)*60);
 
                         // Handle fly mode mechanics
@@ -1670,7 +1644,7 @@
                                 const attemptedPosition=camera.position.clone();
                                 collision=lowerMarket.resolveMovement(prevPosition,camera.position,eyeHeight,
                                     multiplayer?.items.solidBoxes('lower',camera.position));
-                                jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,canSteer&&!isDead);
+                                jungleTiger.checkPlayerContact(prevPosition,attemptedPosition,canSteer);
                             }
                             if(!isFallingThroughLake)city.biting.blockSideways(prevPosition,camera.position,eyeHeight);
                             if(!flyMode&&!isBelowLake&&!isFallingThroughLake&&terraceWater.enterAt(prevPosition,camera.position)){
@@ -1682,10 +1656,9 @@
                                 dropPressedAt=null;
                                 isJumping=isCrouching=isSprinting=false;
                                 playerVelocity.y=0;
-                                maxFallHeight=jumpLaunchY=null;
                             }else if(descending===true){
                                 const floor=getGroundLevel();
-                                if(collision?.y||Math.abs(camera.position.y-floor)<.055)land();
+                                if(collision?.y||Math.abs(camera.position.y-floor)<.055)land(floor);
                             }else if(descending===false&&collision?.y)playerVelocity.y=0;
                             if(!isBelowLake)surfaceCity.adventure.limitEntry(prevPosition,camera.position);
                             checkBoundaries(camera.position);
@@ -1700,7 +1673,7 @@
                     atmosphere.update(isBelowLake || (isFallingThroughLake && camera.position.y < 0),
                         isFallingThroughLake, ocean.active, multiplayer?.roomSeconds(frameAt));
                     propagation.update(isBelowLake&&!ocean.active,frameAt);
-                    city.update(isFallingThroughLake||isDead?null:ocean.active?'ocean':isBelowLake?'lower':'surface',movementFrameScale/60,frameAt,canSteer&&!explorationMenus.blocking);
+                    city.update(isFallingThroughLake?null:ocean.active?'ocean':isBelowLake?'lower':'surface',movementFrameScale/60,frameAt,canSteer&&!explorationMenus.blocking);
                     if(isBelowLake&&!ocean.active&&!isFallingThroughLake)
                         setLakePopup(neighborhood.driving.driving?'vehicle':'below');
                     caveCeiling.visible=isBelowLake||isFallingThroughLake;
@@ -1708,7 +1681,7 @@
                     updateBreathingBubbles();
                     ocean.flashlightEnabled=atmosphere.flashlightEnabled;ocean.updateEnvironment();
                     terraceWater.environment(scene);
-                    multiplayer?.update(isDead?null:playerLayer(), movementFrameScale/60, frameAt);
+                    multiplayer?.update(playerLayer(), movementFrameScale/60, frameAt);
                     renderView(movementFrameScale/60,frameAt);
                 }
                 
@@ -1753,17 +1726,17 @@
                     capture:()=>({position:(surfaceCity.adventure.riding?.exit||(neighborhood.driving.borrowed&&neighborhood.driving.exitPoint())||jungleTiger.knockdown?.standing||neighborhood.encounters.push?.target||neighborhood.seated?.position||neighborhood.meadow.whiteglass.transit?.from||neighborhood.meadow.whiteglass.savedLanding(camera.position)||terraceWater.climb?.to||camera.position).toArray(),quaternion:(jungleTiger.knockdown?.fromQuaternion||neighborhood.encounters.push?.rotation||camera.quaternion).toArray(),below:isBelowLake,
                         falling:isFallingThroughLake,fallSpeed:lakeFallSpeed,flight:flyMode,ocean:ocean.active,
                         pool:terraceWater.climb?null:terraceWater.active?.id,
-                        vertical:isJumping?{speed:playerVelocity.y,peak:maxFallHeight,launch:jumpLaunchY}:null}),
+                        vertical:isJumping?{speed:playerVelocity.y}:null}),
                     restore:data=>{
-                        stopMovement();isDead=false;isBelowLake=data.below;isFallingThroughLake=data.falling;
+                        stopMovement();isBelowLake=data.below;isFallingThroughLake=data.falling;
                         lakeFallSpeed=data.fallSpeed||0;flyMode=Boolean(data.flight);
                         if(data.ocean)ocean.enter();
                         camera.position.fromArray(data.position);camera.quaternion.fromArray(data.quaternion);
                         const basin=terraceWater.basins.find(entry=>entry.id===data.pool);
                         if(basin&&terraceWater.over(basin,camera.position))terraceWater.enter(basin);
                         isJumping=Boolean(data.vertical)&&!data.ocean&&!basin&&!flyMode;
-                        if(isJumping){playerVelocity.y=data.vertical.speed;jumpLaunchY=data.vertical.launch??null;}
-                        flyHeight=camera.position.y;maxFallHeight=isJumping?(data.vertical.peak??camera.position.y):null;
+                        if(isJumping)playerVelocity.y=data.vertical.speed;
+                        flyHeight=camera.position.y;
                         lakeEntryCooldownUntil=performance.now()+1800;
                         camera.updateMatrixWorld(true);setLakePopup(isBelowLake?'below':'hidden');
                         surfaceWorld.visible=!(isBelowLake||isFallingThroughLake||ocean.active);caveCeiling.visible=isBelowLake||isFallingThroughLake;
@@ -1807,7 +1780,6 @@
                 console.log('City Life Sim ready');
                 console.log('🎮 Controls: WASD=Move, E=Greenhouse door, Space=Jump, G=Grab, Q=Swipe, C=Crouch, Shift=Sprint');
                 console.log('✈️ FLY MODE: Press Caps Lock to toggle fly mode. Look up/down to fly, Space=Up');
-                console.log('⚠️ WARNING: FAST fall damage! If you fall from high altitude, you\'ll die and respawn!');
                 console.log('🌴 Explore the massive tropical island with 5 greenhouses!');
                 console.log('🌊 HIDDEN GARDEN: Step into the rock-ringed lake at (-25,0). Hold Caps Lock + press Space to return!');
                 

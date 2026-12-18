@@ -1,5 +1,7 @@
 // Shared escape-from-overlap logic. A moving door must never imprison the player.
 class WorldCollision {
+    static floorTolerance = .18;
+
     static boxBounds(box, radius, eyeHeight) {
         return { minX: box.min.x - radius, maxX: box.max.x + radius,
             minZ: box.min.z - radius, maxZ: box.max.z + radius,
@@ -38,6 +40,20 @@ class WorldCollision {
             if (this.inside(local, bounds)) return { point: local, bounds, door };
         }
         return null;
+    }
+
+    static groundAt(position, boxes, radius, eyeHeight, floor) {
+        const feet = position.y - eyeHeight;
+        // A swept collision can stop just short of a solid top.
+        const lowest = feet - this.floorTolerance, highest = feet + .03;
+        if (floor >= highest) return floor;
+        for (const box of boxes) {
+            const top = box.max.y;
+            if (top <= floor || top < lowest || top > highest) continue;
+            if (position.x > box.min.x - radius && position.x < box.max.x + radius &&
+                position.z > box.min.z - radius && position.z < box.max.z + radius) floor = top;
+        }
+        return floor;
     }
 
     static resolveMovement(previous, position, boxes, doors, radius, eyeHeight) {

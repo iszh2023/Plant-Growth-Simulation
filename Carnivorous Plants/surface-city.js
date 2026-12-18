@@ -220,8 +220,8 @@ class SurfaceCity {
         const color=['red','stone','cream','blue','brick','ivy'][i%6];
         this.buildings.lobby(x,z,w,d,i);
         this.box(color,x,(h+3.28)/2,z,w,h-3.28,d,true);
-        this.box('roof',x,h+.14,z,w+.3,.28,d+.3);
-        this.box('roof',x-w*.21,h+.62,z+d*.18,2.4,1.12,2.1);
+        this.box('roof',x,h+.14,z,w+.3,.28,d+.3,true);
+        this.box('roof',x-w*.21,h+.62,z+d*.18,2.4,1.12,2.1,true);
         this.box('trim',x,2.8,z+d/2+.38,Math.min(w*.75,7),.18,.88);
         const trim=i%4===1?'coolTrim':'warmTrim';
         for(let y=4.35;y<h-.48;y+=2.45){

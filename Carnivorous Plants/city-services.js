@@ -10,7 +10,7 @@ class CityServices {
             buildings.construction={point:new THREE.Vector3(x,1.2,z+4),road:new THREE.Vector3(x,.04,lot.front)};
             box('concrete',0,.12,0,12,.24,10);
             for(const level of [0,3.1,6.2]){
-                box('stone',0,level+.22,0,12,.30,10);
+                box('stone',0,level+.22,0,12,.30,10,level>0);
                 for(const dx of [-5.5,0,5.5])for(const dz of [-4.65,4.65])box('trim',dx,level+1.7,dz,.31,3,.31,true);
             }
             for(const crane of [-1,1]){
@@ -51,7 +51,7 @@ class CityServices {
             box('glass',s*5.05,1.97,6.44*direction,2.51,1.52,.08);
         }
         box('trim',0,3.69,6.3*direction,7,1,.26,true);
-        box('roof',0,4.26,0,14.6,.44,13.14);
+        box('roof',0,4.26,0,14.6,.44,13.14,true);
         box('concrete',0,.088,7.35*direction,7.25,.17,3.9);
         box('walk',0,.052,4.55*direction,6.92,.10,3.6);
         surface.sign(name.toUpperCase(),x,3.83,z+6.48*direction,fire?Math.PI:0,10.8);

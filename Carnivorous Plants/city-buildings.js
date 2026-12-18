@@ -270,7 +270,7 @@ class CityBuildings {
             b('light',x,2.797,z,.58,.035,.51);
         }
         b('yardWalk',0,.16,-7.15,3.6,.17,2.38);
-        b('roof',0,2.77,-6.89,3.9,.14,1.96);
+        b('roof',0,2.77,-6.89,3.9,.14,1.96,true);
         for(const x of [-1.74,1.74])b('plaster',x,1.49,-7.76,.16,2.53,.16,true);
         b('yardWalk',-.22,.156,-8.12,1.42,.045,3.46);
         b('concrete',10.45,.118,-6.13,3.44,.16,6.42);
@@ -803,7 +803,7 @@ class CityBuildings {
         for(const [a,c] of [[-w/2,x-opening/2],[x+opening/2,w/2]])
             b('plaster',(a+c)/2,1.98,d/2,c-a,3.95,.22,true);
         b('clay',x,3.65,d/2,opening,.63,.25,true);
-        b('roof',0,4.05,0,w+.43,.31,d+.46);
+        b('roof',0,4.05,0,w+.43,.31,d+.46,true);
         b('concrete',x,.075,d/2+2.36,5.7,.13,4.72);
         for(const s of [-1,1]){
             b('stripe',x+s*1.54,.174,3.5,.105,.012,5.50);

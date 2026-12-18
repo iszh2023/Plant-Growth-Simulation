@@ -114,7 +114,7 @@ class CityAdmin {
     get open(){return !this.modal.hidden;}
     get jumpVelocity(){
         const height=this.jumpHeight;
-        return .6*Math.sqrt(height)*(1+Math.max(0,height-1)*.021);
+        return .6*Math.sqrt(1.5*height)*(1+Math.max(0,height-1)*.021);
     }
     say(text){this.toolbar.querySelector('[role=status]').textContent=text;}
 

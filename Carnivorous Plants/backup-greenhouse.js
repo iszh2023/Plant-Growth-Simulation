@@ -115,7 +115,9 @@ class BackupGreenhouse {
             panes.push(mesh);
         };
         place('stone',0,.015,z,w,.07,d);
-        place('frame',0,NurseryLayout.overflow.roofHeight,z,w,.16,d);
+        const roofHeight=NurseryLayout.overflow.roofHeight;
+        place('frame',0,roofHeight,z,w,.16,d);
+        this.solid(this.x,this.floor+roofHeight,z,w,.16,d);
         for(const side of [-1,1]){
             place('stone',side*w/2,.60,z,.28,1.20,d);
             pane(side*w/2,3.94,z,.21,5.5,d);

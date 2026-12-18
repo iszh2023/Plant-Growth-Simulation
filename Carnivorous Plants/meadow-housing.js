@@ -175,7 +175,7 @@ class MeadowHousing {
             s.sign('HOTEL PARKING',x,2.70,z+6.85,0,3.6);
         } else box('cream',0,1.53,0,width,3.06,depth,true);
         box(material,0,(roomY+3.1)/2,0,width,roomY-3.1,depth,true);
-        box('roof',0,height,.2,width+.48,.31,depth+.45);
+        box('roof',0,height,.2,width+.48,.31,depth+.45,true);
         for(let y=4.54;y<roomY-.36;y+=3.65){
             box('cream',0,y+.73,depth/2+.02,width,.19,.25);
             for(const side of [-1,1]){
