@@ -9,6 +9,7 @@ CATALOG = {
     "parakeet": 30, "parrot": 100, "capybara": 100, "horse": 250,
     "chicken": 50, "squirrel": 50, "turtle": 75, "hamataSmall": 5000, "hamataLarge": 10000,
 }
+COATED_SPECIES = {"dog", "cat", "hamster", "bunny", "snake", "parakeet", "parrot", "horse"}
 INIT = """
 let locked = null;
 Object.defineProperty(document, 'pointerLockElement', {get: () => locked});
@@ -47,6 +48,28 @@ with sync_playwright() as playwright:
         a.market.balanceCents=2000000;a.market.updateWallet();
     }""")
     assert page.evaluate("Object.fromEntries(Object.entries(CITY_PETS).map(([id,spec]) => [id,spec.price]))") == CATALOG
+    assert set(page.evaluate("Object.keys(CITY_PET_COATS)")) == COATED_SPECIES
+    assert page.evaluate("""() => {
+        const random=Math.random;
+        try {
+            return Object.entries(CITY_PET_COATS).every(([species,looks])=>{
+                const ids=Object.keys(looks);
+                const palettes=ids.map((id,i)=>{
+                    Math.random=()=>(i+.5)/5;
+                    if(p.models.randomCoat(species)!==id)return null;
+                    const materials=[];
+                    p.models.make(species,id).root.traverse(part=>{
+                        if(part.isMesh)materials.push(part.material.id);
+                    });
+                    return materials.join(',');
+                });
+                return ids.length===5&&palettes.every(Boolean)&&new Set(palettes).size===5&&
+                    p.models.make(species).coatId===ids[0]&&p.models.make(species,'invalid').coatId===ids[0];
+            });
+        } finally {
+            Math.random=random;
+        }
+    }""")
     page.locator("#game-travel-btn").click()
     travel = page.get_by_role("dialog", name="Travel · T")
     travel.locator('[data-destination="pet-store"]').click()
@@ -64,6 +87,10 @@ with sync_playwright() as playwright:
     page.evaluate("n.meadow.purchase(n.meadow.lots[0])")
     for species in CATALOG:
         shop.locator(f'[data-pet="{species}"]').click()
+        if species in COATED_SPECIES:
+            expect(shop.locator("[data-coat-note]")).to_be_visible()
+        else:
+            expect(shop.locator("[data-coat-note]")).to_be_hidden()
         if species.startswith("hamata"):
             expect(shop.get_by_label("Pet name")).not_to_be_visible()
         else:
@@ -71,6 +98,11 @@ with sync_playwright() as playwright:
         shop.locator('button[type="submit"]').click()
     assert page.evaluate("p.entries.length") == len(CATALOG)
     assert page.evaluate("a.market.balanceCents") == 2000000 - (50 + sum(CATALOG.values())) * 100
+    purchased_coats = page.evaluate("""() => Object.fromEntries(p.entries.filter(pet=>pet.coatId).map(pet=>{
+        if(pet.actor.coatId!==pet.coatId||!CITY_PET_COATS[pet.species][pet.coatId])throw Error('Missing pet look');
+        return [pet.species,pet.coatId];
+    }))""")
+    assert set(purchased_coats) == COATED_SPECIES
     assert page.evaluate("""() => {
         const small=p.entries.find(pet=>pet.species==='hamataSmall');
         const large=p.entries.find(pet=>pet.species==='hamataLarge');
@@ -183,6 +215,8 @@ with sync_playwright() as playwright:
     page.reload(wait_until="domcontentloaded", timeout=60000)
     page.locator("#start-game-btn").click()
     page.wait_for_function("window.activeNurseryGame?.city.neighborhood.pets.entries.length===14")
+    assert page.evaluate("""() => Object.fromEntries(activeNurseryGame.city.neighborhood.pets.entries
+        .filter(pet=>pet.actor.coatId).map(pet=>[pet.species,pet.actor.coatId]))""") == purchased_coats
     assert page.evaluate("""() => {
         const pets=activeNurseryGame.city.neighborhood.pets.entries;
         return pets.some(pet=>pet.name==='Clover') &&
@@ -232,5 +266,5 @@ with sync_playwright() as playwright:
     }""")
     print("PASS real-minute hunger, AFK and offline pauses, and departed pets free a kit space", flush=True)
     assert not errors, errors
-    print("PASS names, care kits, and both actual Biting Hamatas survive a collection reload", flush=True)
+    print("PASS names, care kits, randomized looks, and both actual Biting Hamatas survive a collection reload", flush=True)
     browser.close()

@@ -1,7 +1,80 @@
+const CITY_PET_COATS = {
+    parakeet: {
+        budgieGreen: {name:'Green and yellow',coat:0x8aa83b,head:0xe3ca49,wing:0xe3ca49,flight:0x8aa83b,tail:0xe3ca49,cheek:0x635799},
+        skyBlue: {name:'Sky blue',coat:0x52b2db,head:0xf3f0e5,wing:0x96c7df,flight:0x344c69,tail:0x345d87,cheek:0x4e54a2},
+        lutino: {name:'Lutino yellow',coat:0xf2cb45,head:0xffe58a,wing:0xf9de64,flight:0xf2aa34,tail:0xe7b63e,cheek:0xf9efc9},
+        violet: {name:'Violet',coat:0x8b76bf,head:0xe8dddd,wing:0xb8abd7,flight:0x4d447c,tail:0x554780,cheek:0x6946a0},
+        piedTeal: {name:'Teal pied',coat:0x4baf9d,head:0xf9eee0,wing:0xe5e7d9,flight:0x237a86,tail:0x3d6d88,cheek:0x45669d}
+    },
+    parrot: {
+        scarlet: {name:'Scarlet',coat:0xb83a36,head:0xdf5943,wing:0x345b96,flight:0xe1ab40,tail:0x345b96,cheek:0xeedab6,beak:0xd6b66d},
+        blueGold: {name:'Blue and gold',coat:0xe8a534,head:0x478c67,wing:0x26579e,flight:0x328ec2,tail:0x236696,cheek:0xefe4ca,beak:0x3d3c43},
+        greenWing: {name:'Green-wing red',coat:0x9f3145,head:0xb83641,wing:0x53865f,flight:0x277e8a,tail:0x963044,cheek:0xd8bbad,beak:0xded3ba},
+        hyacinth: {name:'Hyacinth blue',coat:0x3e4bb4,head:0x495fc2,wing:0x2f3c91,flight:0x6675d2,tail:0x303478,cheek:0xe7bd42,beak:0x34343d},
+        sunburst: {name:'Sunburst',coat:0xf8be43,head:0xf48a38,wing:0x629c50,flight:0x479d8e,tail:0x4d8653,cheek:0xffbf67,beak:0x51444c}
+    },
+    hamster: {
+        golden: {name:'Golden',coat:0xd8a263,mark:0xf2dfb9},
+        grayDwarf: {name:'Dorsal-stripe gray',coat:0x969598,mark:0xe6e1d3,pattern:'dorsal',ink:0x534d55},
+        creamBand: {name:'Cream banded',coat:0xd1a16b,mark:0xf7edd6,pattern:'belt',ink:0xf7edd6},
+        chocolate: {name:'Chocolate',coat:0x694536,mark:0xc49576,feet:0xe3c7ad},
+        panda: {name:'Black-and-white banded',coat:0x363137,mark:0xebe9df,pattern:'belt',ink:0xebe9df,blaze:0xebe9df}
+    },
+    horse: {
+        chestnut: {name:'Chestnut',coat:0xa35c38,mark:0x432c24},
+        bay: {name:'Dark bay',coat:0x814a31,mark:0x2e2926,feet:0x2e2926,pattern:'saddle',ink:0x66402f},
+        black: {name:'Black with a white blaze',coat:0x33303a,mark:0x262329,feet:0xf0e5d2,blaze:0xf0e5d2},
+        palomino: {name:'Palomino',coat:0xc18f45,mark:0xe9d4a3,feet:0xe5cb9e,blaze:0xf6e9ce},
+        pinto: {name:'Chestnut pinto',coat:0xf4e6d2,mark:0x6b4334,pattern:'patches',ink:0x9e5639,feet:0xece0c8,blaze:0xf8edda}
+    },
+    snake: {
+        goldBanded: {name:'Gold-banded',coat:0xa48445,band:0x7b562d,head:0xb39b63,belly:0xcfb583,sequence:'010'},
+        corn: {name:'Red corn snake',coat:0xd58245,band:0x9f3831,head:0xe4a15b,belly:0xf0c290,sequence:'0110'},
+        emerald: {name:'Emerald',coat:0x498858,band:0x509667,head:0x529766,belly:0xa3ba68,sequence:'0100',speck:0xded075},
+        milk: {name:'Tricolor milk snake',coat:0xbf4941,band:0x352e33,head:0x423337,belly:0xefe0b6,sequence:'00121'},
+        lavender: {name:'Lavender',coat:0xa99abd,band:0x776b92,head:0xc6b6ce,belly:0xe3d9dd,sequence:'0021'}
+    },
+    dog: {
+        russet: {name:'Russet',coat:0xb77d4f,mark:0x754c34},
+        blackTan: {name:'Black and tan',coat:0x393031,mark:0xc88952,ear:0x453638,brows:0xd9965a},
+        golden: {name:'Golden cream',coat:0xe0b66e,mark:0xf4d9a4,ear:0xbc8e53},
+        tricolor: {name:'Tricolor hound',coat:0xb77a45,mark:0xf1e3cb,pattern:'saddle',ink:0x3d3232,ear:0x965f3e,blaze:0xf1e3cb},
+        dalmatian: {name:'Dalmatian spots',coat:0xf0ebe3,mark:0xded8ce,pattern:'spots',ink:0x3b343d,faceSpot:0x3b343d,ear:0x413842}
+    },
+    bunny: {
+        agouti: {name:'Gray agouti',coat:0xc6b4a0,mark:0xf1e0c9},
+        otter: {name:'Black otter',coat:0x373136,mark:0xc29572,tail:0x857266},
+        cinnamon: {name:'Cinnamon',coat:0xb8794a,mark:0xefc99f,ear:0x96613f},
+        dutch: {name:'Dutch black and white',coat:0x514957,mark:0xf6eee0,pattern:'belt',ink:0xf6eee0,blaze:0xf6eee0,feet:0xf6eee0},
+        brokenBlue: {name:'Broken blue',coat:0xeae8e2,mark:0xdfddd8,pattern:'patches',ink:0x7b879c,ear:0x7b879c,faceSpot:0x929db0}
+    },
+    cat: {
+        blueGray: {name:'Blue-gray',coat:0x4e5962,mark:0xd7c5ad},
+        orangeTabby: {name:'Orange tabby',coat:0xd29053,mark:0xf5d6ae,pattern:'tabby',ink:0x975f3b,brows:0xa3603d,tail:0xbb7645},
+        tuxedo: {name:'Tuxedo',coat:0x36323a,mark:0xece6df,feet:0xf3eee5,blaze:0xece6df},
+        calico: {name:'Calico',coat:0xf3e7d5,mark:0xe9ddcd,pattern:'patches',ink:0x47404a,extraInk:0xc07643,faceSpot:0xc07643},
+        sealPoint: {name:'Seal point',coat:0xe1c9a9,mark:0x59413c,ear:0x59413c,feet:0x59413c,tail:0x59413c}
+    }
+};
+
+// Stamps are placed in sphere UV coordinates, so the markings wrap with the fur.
+const PET_COAT_MARKS = {
+    saddle: [[.50,.10,.62,.33,0],[.04,.23,.21,.25,-.16],[.83,.22,.19,.23,.21]],
+    dorsal: [[.50,.023,.6,.063,0]],
+    spots: [[.05,.29,.038,.058,.4],[.12,.41,.031,.048,-.8],[.22,.25,.052,.047,0],
+        [.35,.35,.047,.079,.5],[.45,.24,.025,.051,0],[.49,.47,.062,.068,-.5],
+        [.60,.31,.053,.045,.7],[.72,.21,.026,.056,.4],[.81,.40,.050,.047,-.62],[.95,.43,.026,.064,.16]],
+    patches: [[.085,.33,.109,.19,.37],[.34,.40,.095,.147,-.32],[.54,.24,.098,.16,.18],
+        [.71,.34,.107,.12,-.47],[.91,.22,.09,.11,.5],[.76,.53,.059,.082,.1]],
+    tabby: [[.02,.23,.031,.20,-.28],[.13,.20,.028,.14,-.42],[.34,.20,.031,.16,.37],[.44,.24,.036,.22,.28],
+        [.54,.26,.033,.19,-.34],[.65,.20,.029,.14,-.35],[.85,.22,.038,.17,.38],[.95,.20,.029,.17,.27]]
+};
+
 class CityPetModels {
     constructor(models) {
         this.models=models;
         this.palette=new Map();
+        this.coatMaterials=new Map();
         this.sphere=new THREE.SphereGeometry(1,16,11);
         this.cylinder=new THREE.CylinderGeometry(1,1,1,16);
         this.cone=new THREE.ConeGeometry(1,1,12);
@@ -35,29 +108,80 @@ class CityPetModels {
         }
     }
 
-    make(species) {
+    coatId(species,id) {
+        const coats=CITY_PET_COATS[species];
+        if(coats)return Object.hasOwn(coats,id)?id:Object.keys(coats)[0];
+    }
+
+    randomCoat(species) {
+        const coats=CITY_PET_COATS[species];
+        if(coats){
+            const ids=Object.keys(coats);
+            return ids[Math.floor(Math.random()*ids.length)];
+        }
+    }
+
+    coatMaterial(look) {
+        if(!look.pattern)return look.coat;
+        if(this.coatMaterials.has(look))return this.coatMaterials.get(look);
+        const canvas=document.createElement('canvas');
+        canvas.width=256;canvas.height=128;
+        const ctx=canvas.getContext('2d');
+        const hex=color=>'#'+color.toString(16).padStart(6,'0');
+        ctx.scale(canvas.width,canvas.height);
+        ctx.fillStyle=hex(look.coat);ctx.fillRect(0,0,1,1);
+        ctx.fillStyle=hex(look.ink);
+        if(look.pattern==='belt'){
+            // Follow the sides of the barrel while bending around its dorsal seam.
+            for(const seam of [0,.5,1]){
+                ctx.beginPath();ctx.moveTo(seam-.12,0);
+                ctx.bezierCurveTo(seam-.09,.23,seam-.066,.36,seam-.066,.5);
+                ctx.bezierCurveTo(seam-.066,.67,seam-.11,.84,seam-.13,1);
+                ctx.lineTo(seam+.12,1);
+                ctx.bezierCurveTo(seam+.09,.79,seam+.071,.67,seam+.071,.5);
+                ctx.bezierCurveTo(seam+.071,.31,seam+.09,.18,seam+.13,0);
+                ctx.fill();
+            }
+        }else{
+            for(const [i,[x,y,width,height,angle]] of PET_COAT_MARKS[look.pattern].entries()){
+                ctx.fillStyle=hex(i%2&&look.extraInk!==undefined?look.extraInk:look.ink);
+                for(const shift of [-1,0,1]){
+                    ctx.beginPath();
+                    ctx.ellipse(x+shift,y,width,height,angle,0,Math.PI*2);
+                    ctx.fill();
+                }
+            }
+        }
+        const material=new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(canvas),roughness:.78});
+        this.coatMaterials.set(look,material);
+        return material;
+    }
+
+    make(species,id) {
+        const coatId=this.coatId(species,id),look=CITY_PET_COATS[species]?.[coatId];
         const root=new THREE.Group(),body=this.pivot(root,0,0,0);
-        const pet={root,body,legs:[],wings:[],phase:0};
-        if(['parakeet','parrot','chicken'].includes(species))this.bird(pet,species);
-        else if(species==='snake')this.snake(pet);
+        const pet={root,body,legs:[],wings:[],phase:0,coatId};
+        if(['parakeet','parrot','chicken'].includes(species))this.bird(pet,species,look);
+        else if(species==='snake')this.snake(pet,look);
         else if(species==='turtle')this.turtle(pet);
-        else this.mammal(pet,species);
+        else this.mammal(pet,species,look);
         return pet;
     }
 
-    mammal(pet,species) {
+    mammal(pet,species,look) {
         const profiles={
-            dog:[.27,.42,.52,.56,.23,0xb77d4f,0x754c34],
-            cat:[.20,.26,.43,.43,.17,0x4e5962,0xd7c5ad],
-            hamster:[.12,.13,.15,.19,.10,0xd8a263,0xf2dfb9],
-            bunny:[.195,.25,.30,.32,.17,0xc6b4a0,0xf1e0c9],
+            dog:[.27,.42,.52,.56,.23],
+            cat:[.20,.26,.43,.43,.17],
+            hamster:[.12,.13,.15,.19,.10],
+            bunny:[.195,.25,.30,.32,.17],
             capybara:[.36,.36,.63,.56,.265,0x9b714e,0x71503a],
-            horse:[.39,.54,.90,1.24,.24,0xa35c38,0x432c24],
+            horse:[.39,.54,.90,1.24,.24],
             squirrel:[.125,.17,.23,.25,.105,0xae6543,0xf0d5b3]
         };
-        const [wide,deep,long,height,headSize,coat,mark]=profiles[species],{body}=pet;
+        const [wide,deep,long,height,headSize,base,accent]=profiles[species],{body}=pet;
+        const coat=look?.coat??base,mark=look?.mark??accent,feet=look?.feet??mark;
         const horse=species==='horse',dog=species==='dog',cat=species==='cat',bunny=species==='bunny';
-        this.oval(body,coat,0,height,0,wide,deep,long);
+        this.oval(body,look?this.coatMaterial(look):coat,0,height,0,wide,deep,long);
         this.oval(body,mark,0,height-.13,long*.12,wide*.77,deep*.79,long*.74);
         const head=this.pivot(body,0,height+(horse?.48:headSize*.70),long*.78+(horse?.18:0));
         pet.head=head;
@@ -66,6 +190,10 @@ class CityPetModels {
             this.oval(body,mark,0,1.67,.43,.14,.48,.16).rotation.x=.51;
         }
         this.oval(head,coat,0,0,0,headSize,headSize*(horse?1.28:.86),headSize*(horse?1.60:1.04));
+        if(look?.blaze)this.oval(head,look.blaze,0,headSize*.39,headSize*(horse?1.42:.91),
+            headSize*.22,headSize*.62,headSize*.18).rotation.x=-.31;
+        if(look?.faceSpot)this.oval(head,look.faceSpot,headSize*.58,headSize*.15,headSize*.69,
+            headSize*.40,headSize*.39,headSize*.22).rotation.y=.50;
         const snout=headSize*(horse?1.35:species==='capybara'?1.08:.82);
         this.oval(head,mark,0,-headSize*.28,snout,headSize*.77,headSize*.57,headSize*.58);
         if(horse||species==='capybara'){
@@ -73,15 +201,17 @@ class CityPetModels {
         } else this.oval(head,cat||bunny?0x854c4a:0x292420,0,-headSize*.085,snout+headSize*.52,headSize*.28,headSize*.17,.022);
         this.eyes(head,headSize*.68,headSize*.22,headSize*.68,headSize*.15);
         for(const side of [-1,1]){
+            if(look?.brows)this.oval(head,look.brows,side*headSize*.68,headSize*.46,headSize*.67,
+                headSize*.19,headSize*.095,headSize*.12);
             if(dog){
-                const ear=this.oval(head,mark,side*headSize*.86,-headSize*.16,-.02,.091,.21,.082);ear.rotation.z=side*.26;
+                const ear=this.oval(head,look?.ear??mark,side*headSize*.86,-headSize*.16,-.02,.091,.21,.082);ear.rotation.z=side*.26;
             }else if(cat||horse||species==='squirrel'){
                 const height=cat?.206:horse?.24:.13;
-                this.shape(head,this.cone,coat,side*headSize*.65,headSize*.76,.005,headSize*.38,height,headSize*.35).rotation.z=-side*.14;
+                this.shape(head,this.cone,look?.ear??coat,side*headSize*.65,headSize*.76,.005,headSize*.38,height,headSize*.35).rotation.z=-side*.14;
                 this.oval(head,0xd39184,side*headSize*.65,headSize*.77,headSize*.22,headSize*.19,height*.29,headSize*.088);
             }else{
                 const length=bunny?.27:headSize*.56;
-                const ear=this.oval(head,coat,side*headSize*.66,headSize*.73+length*.59,-.025,headSize*.34,length,headSize*.24);
+                const ear=this.oval(head,look?.ear??coat,side*headSize*.66,headSize*.73+length*.59,-.025,headSize*.34,length,headSize*.24);
                 ear.rotation.z=-side*.14;
                 this.oval(ear,0xd99d91,0,.17,.77,.51,.70,.23);
             }
@@ -93,18 +223,18 @@ class CityPetModels {
                 const hip=this.pivot(body,side*wide*.73,height-deep*.37,front*long*.58);
                 const reach=height-deep*.37;
                 this.oval(hip,coat,0,-reach*.24,0,wide*.30,reach*.55,wide*.34);
-                this.oval(hip,horse?mark:coat,0,-reach*.70,.025,wide*.19,reach*.34,wide*.22);
-                this.oval(hip,mark,0,-reach+.031,.055,wide*.24,.045,wide*(bunny?.53:.39));
+                this.oval(hip,horse?feet:coat,0,-reach*.70,.025,wide*.19,reach*.34,wide*.22);
+                this.oval(hip,feet,0,-reach+.031,.055,wide*.24,.045,wide*(bunny?.53:.39));
                 pet.legs.push({pivot:hip,phase:side*front});
             }
         }
         pet.tail=this.pivot(body,0,height+.05,-long*.81);
         if(cat||dog||horse||species==='squirrel'){
             const length=species==='squirrel'?.42:horse?.63:cat?.37:.32;
-            this.oval(pet.tail,horse?mark:coat,0,horse?-.21:length*.63,-length*.41,
+            this.oval(pet.tail,look?.tail??(horse?mark:coat),0,horse?-.21:length*.63,-length*.41,
                 species==='squirrel'?.14:horse?.067:.047,length*.76,species==='squirrel'?.15:.047).rotation.x=horse?.26:-.48;
             if(species==='squirrel')this.oval(pet.tail,mark,0,length*1.38,-.08,.12,.17,.088).rotation.x=.36;
-        }else this.oval(pet.tail,bunny?0xf1e6d3:coat,0,-.02,-.04,.07,.072,.075);
+        }else this.oval(pet.tail,look?.tail??(bunny?0xf1e6d3:coat),0,-.02,-.04,.07,.072,.075);
         if(dog||cat)this.tube(head,dog?0x9d342c:0x3e7b6d,0,-headSize*.66,-headSize*.51,headSize*.76,.049).rotation.x=Math.PI/2;
         if(horse){
             this.oval(body,0x4c725f,0,1.66,-.05,.46,.12,.57);
@@ -118,22 +248,28 @@ class CityPetModels {
         }
     }
 
-    bird(pet,species) {
+    bird(pet,species,look) {
         const parrot=species==='parrot',chicken=species==='chicken',size=parrot?.30:chicken?.295:.177;
-        const plumage=parrot?0xb83a36:chicken?0xe3d0ae:0x8aa83b,accent=parrot?0x345b96:chicken?0xb77944:0xe3ca49,{body}=pet;
+        const {coat:plumage=0xe3d0ae,wing:accent=0xb77944,head:mask=accent,flight=plumage,tail=accent,cheek,
+            beak:bill=chicken?0xc9813b:0xd6b66d}=look??{};
+        const {body}=pet;
         this.oval(body,plumage,0,size*1.57,0,size*.64,size*.94,size*1.06);
-        this.oval(body,accent,0,size*.98,-size*.74,size*.31,size*.21,size*(chicken?.78:1.24)).rotation.x=chicken?-.5:-.13;
+        this.oval(body,tail,0,size*.98,-size*.74,size*.31,size*.21,size*(chicken?.78:1.24)).rotation.x=chicken?-.5:-.13;
         const head=this.pivot(body,0,size*2.31,size*.49);
-        this.oval(head,parrot?0xdf5943:accent,0,0,0,size*.53,size*.56,size*.52);
-        if(parrot)for(const side of [-1,1])this.oval(head,0xeedab6,side*size*.37,.006,size*.21,size*.16,size*.24,size*.23);
+        this.oval(head,mask,0,0,0,size*.53,size*.56,size*.52);
+        if(parrot)for(const side of [-1,1])this.oval(head,cheek,side*size*.37,.006,size*.21,size*.16,size*.24,size*.23);
+        if(species==='parakeet')for(const side of [-1,1]){
+            this.oval(head,cheek,side*size*.40,-size*.18,size*.25,size*.13,size*.12,size*.18);
+            this.oval(head,flight,side*size*.24,-size*.31,size*.34,size*.049,size*.055,size*.045);
+        }
         this.eyes(head,size*.36,size*.08,size*.32,size*.11);
-        const beak=this.shape(head,this.cone,chicken?0xc9813b:0xd6b66d,0,-size*.16,size*.60,size*.23,size*.37,size*.23);
+        const beak=this.shape(head,this.cone,bill,0,-size*.16,size*.60,size*.23,size*.37,size*.23);
         beak.rotation.x=Math.PI*.63;
         if(chicken)for(let i=0;i<4;i++)this.oval(head,0xaf322b,0,size*(.49+i*.06),size*(.36-i*.17),.045,.095,.049);
         for(const side of [-1,1]){
             const wing=this.pivot(body,side*size*.50,size*1.79,-size*.06);
             this.oval(wing,accent,side*size*.20,-size*.22,-size*.25,size*.31,size*.56,size*.53);
-            for(let i=0;i<3;i++)this.oval(wing,parrot?0xe1ab40:plumage,side*size*.23,-size*(.27+i*.11),-size*(.32+i*.14),
+            for(let i=0;i<3;i++)this.oval(wing,flight,side*size*.23,-size*(.27+i*.11),-size*(.32+i*.14),
                 size*.27,size*.19,size*.55).rotation.x=-.32;
             pet.wings.push({pivot:wing,side});
             const foot=this.pivot(body,side*size*.25,size*.83,0);
@@ -161,15 +297,22 @@ class CityPetModels {
         }
     }
 
-    snake(pet) {
+    snake(pet,look) {
         const {body}=pet;
+        const palette=[look.coat,look.band,look.belly];
         const segments=Array.from({length:13},(_,i)=>{
             const radius=.094*(1-i/19);
-            return this.oval(body,i%3===1?0x7b562d:0xa48445,0,radius,-i*.093,radius,radius,radius*1.23);
+            const segment=this.oval(body,palette[look.sequence[i%look.sequence.length]],0,radius,-i*.093,radius,radius,radius*1.23);
+            if(look.speck&&i%2===0){
+                this.oval(segment,look.speck,-.56,.71,.17,.18,.17,.24);
+                this.oval(segment,look.speck,.43,.84,-.12,.15,.14,.22);
+            }
+            return segment;
         });
         pet.spine=segments;
         const head=this.pivot(body,0,.116,.084);
-        this.oval(head,0xb39b63,0,0,0,.108,.069,.138);
+        this.oval(head,look.head,0,0,0,.108,.069,.138);
+        this.oval(head,look.belly,0,-.031,.065,.096,.036,.094);
         this.eyes(head,.074,.028,.068,.018);
         pet.head=head;
     }

@@ -135,6 +135,7 @@ class CityPets {
                 <form class="pet-order">
                     <h3 data-name></h3>
                     <p data-kit></p>
+                    <p data-coat-note hidden>Each pet comes in one of five randomly selected looks.</p>
                     <p data-location></p>
                     <label data-pet-name>Pet name <input name="petName" maxlength="20" autocomplete="off"></label>
                     <button type="submit"></button>
@@ -189,6 +190,7 @@ class CityPets {
         const id=this.selected,spec=CITY_PETS[id],placement=this.findPlacement(id);
         this.form.querySelector('[data-name]').textContent=this.title(spec);
         this.form.querySelector('[data-kit]').textContent=spec.kit+' included.';
+        this.form.querySelector('[data-coat-note]').hidden=!CITY_PET_COATS[id];
         this.form.querySelector('[data-location]').textContent=placement?
             'Kit location · '+this.location(placement):spec.zone==='meadow'&&!this.ownedPlots().length?
                 'Buy a plot of land in Meadow City first.':'All kit spaces for this pet are occupied.';
@@ -240,9 +242,12 @@ class CityPets {
             this.status.textContent='You need '+this.market.money(price)+' for this pet and its kit.';return false;
         }
         const label=species.startsWith('hamata')?this.title(spec):name.trim().slice(0,20)||spec.name;
-        const pet=this.addPet({id:this.nextId++,species,name:label,area:placement.area,slot:placement.slot},placement);
+        const coatId=this.models.randomCoat(species);
+        const pet=this.addPet({id:this.nextId++,species,name:label,coatId,area:placement.area,slot:placement.slot},placement);
         this.form.elements.petName.value='';
-        this.status.textContent=pet.name+' and the care kit are at '+this.location(pet)+'.';
+        const look=CITY_PET_COATS[species]?.[coatId];
+        const description=look?pet.name+' ('+look.name+')':pet.name;
+        this.status.textContent=description+' and the care kit are at '+this.location(pet)+'.';
         this.refreshOrder();window.activeNurseryGame?.persistence?.save();
         return true;
     }
@@ -250,9 +255,9 @@ class CityPets {
     addPet(data,placement,plant=null) {
         const spec=CITY_PETS[data.species],kit=this.models.kit(data.species,spec);
         kit.root.position.copy(placement.point);this.habitats.add(kit.root);
-        const pet={...data,kit,home:placement.point,mode:data.mode==='follow'?'follow':'home',
+        const pet={...data,coatId:this.models.coatId(data.species,data.coatId),kit,home:placement.point,mode:data.mode==='follow'?'follow':'home',
             hunger:THREE.MathUtils.clamp(data.hunger??1,0,1),nextMove:0};
-        pet.actor=pet.species.startsWith('hamata')?this.makeHamata(pet,plant):this.models.make(pet.species);
+        pet.actor=pet.species.startsWith('hamata')?this.makeHamata(pet,plant):this.models.make(pet.species,pet.coatId);
         this.actors.add(pet.actor.root);
         if(pet.species==='dog'){
             const points=[new THREE.Vector3(),new THREE.Vector3()];
@@ -655,7 +660,7 @@ class CityPets {
 
     snapshot(save) {
         return {hungerVersion:1,nextId:this.nextId,entries:this.entries.map(pet=>({
-            id:pet.id,species:pet.species,name:pet.name,area:pet.area,slot:pet.slot,mode:pet.mode,hunger:pet.hunger,
+            id:pet.id,species:pet.species,name:pet.name,coatId:pet.coatId,area:pet.area,slot:pet.slot,mode:pet.mode,hunger:pet.hunger,
             foodPoint:pet.foodPoint?.toArray(),plant:pet.plant&&save?save.id(pet.plant):null
         }))};
     }
