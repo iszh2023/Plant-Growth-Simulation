@@ -291,6 +291,8 @@ class CityMultiplayerPlay {
             this.game.city.notice('Removed from the server', nickname + ' removed you from the room.', 6000);
         });
         this.socket.on('room:combat', value => this.receiveCombat(value));
+        this.socket.on('room:splash', value => this.game.city.watering.receiveSplash(
+            value,this.socket.id,this.viewedPlayer?.layer||this.n.playerLayer()));
         this.socket.on('room:impact', value => this.addImpact(value));
         this.socket.on('room:gift-receive', (gift, answer) => answer(this.receiveGift(gift)));
     }
@@ -490,7 +492,7 @@ class CityMultiplayerPlay {
             case 'seeds': return {kind,species:data.species,count:data.count,biting:data.bitingHamata,complimentary:data.origin==='complimentary'};
             case 'bug': return {kind,big:data.big};
             case 'tray': return {kind,species:data.species,count:data.clones.length,ready:data.stage==='ready'};
-            case 'tool': return {kind,tool:data.kind,species:data.species,uses:data.uses};
+            case 'tool': return {kind,tool:data.kind,species:data.species,uses:data.uses,mode:data.mode};
             case 'food': return {kind,label:data.label,drink:data.type==='drink',hunger:data.restoration,health:data.health};
             case 'balloon': return {kind,color:entry.color};
             default: return {kind};
@@ -524,7 +526,7 @@ class CityMultiplayerPlay {
             if (!held) this.clearHeldVisual(peer);
             return;
         }
-        const key = JSON.stringify([held.kind,held.species,held.label,held.color,held.biting,held.tool,held.big]);
+        const key = JSON.stringify([held.kind,held.species,held.label,held.color,held.biting,held.tool,held.big,held.mode]);
         if (key !== peer.heldKey) {
             this.clearHeldVisual(peer);
             const model = this.makeHeldVisual(held);
@@ -559,6 +561,11 @@ class CityMultiplayerPlay {
         } else if (held.kind === 'balloon') {
             sphere(held.color,0,.42,.04,.13,.17,.13);
             part(new THREE.CylinderGeometry(.004,.004,.33,5),0xeae5ca,0,.125,.04);
+        } else if (held.kind === 'tool' && held.tool === 'watering') {
+            const tool=this.game.city.watering.model(held.mode);
+            tool.scale.setScalar(.58);tool.rotation.y=Math.PI;
+            tool.traverse(node=>{if(node.isMesh)geometries.push(node.geometry);});
+            model.add(tool);
         } else if (held.kind === 'bat' || held.kind === 'tool' && held.tool === 'shovel') {
             part(new THREE.CylinderGeometry(.035,.016,.50,8),0xa57950,0,.16,.045).rotation.z=-.15;
             if (held.tool==='shovel') models.box(model,models.materials.alloy,0,.44,.045,.15,.15,.05);

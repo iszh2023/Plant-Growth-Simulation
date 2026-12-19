@@ -49,7 +49,8 @@ function item(value) {
                 result.biting ? 2 : result.complimentary ? 3 : 6;
             break;
         case 'tool':
-            result.tool = value.tool === 'pesticide' ? 'pesticide' : 'shovel';
+            result.tool = ['pesticide','watering'].includes(value.tool) ? value.tool : 'shovel';
+            if (result.tool === 'watering') result.mode = value.mode === 'gun' ? 'gun' : 'can';
             result.uses = Math.round(clamp(value.uses,0,20));
             break;
         case 'bug': result.big = value.big === true; break;
@@ -86,7 +87,7 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
     const player = () => current()?.players.get(socket.id);
     const admin = () => current()?.hostId === socket.id && player()?.admin;
     const target = id => typeof id === 'string' && id !== socket.id ? current()?.players.get(id) : null;
-    let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0;
+    let lastCombat = 0, lastWorld = 0, lastControl = 0, lastGift = 0, lastSplash = 0;
     let keyWindow = 0, keyCount = 0;
     let gifting = false;
     let statsPending = false;
@@ -188,6 +189,20 @@ function registerRoomActions(io, socket, { point, leave, nicknameOf }) {
         leave(peer);
         peer.emit('room:removed', nicknameOf(player()));
         callback(true);
+    });
+
+    socket.on('room:splash', value => {
+        const room = current(), shooter = player()?.state, recipient = target(value?.target)?.state;
+        const now = Date.now();
+        if (!room || !shooter?.waterGun || !recipient || room.controlled === socket.id ||
+            shooter.driving || recipient.driving || shooter.layer !== recipient.layer ||
+            now-lastSplash < 600 || distance(shooter.position,recipient.position) > 12.5) return;
+        lastSplash = now;
+        const chest = state => [state.position[0],state.position[1]+(state.crouched?1.0:1.42),state.position[2]];
+        io.to(room.channel).emit('room:splash', {
+            attacker: socket.id, target: value.target, layer: shooter.layer,
+            from: chest(shooter), at: chest(recipient)
+        });
     });
 
     socket.on('room:combat', (value, callback) => {

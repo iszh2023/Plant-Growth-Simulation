@@ -16,7 +16,7 @@ const PUBLIC_DIRECTORY = 'public-directory';
 const LAYERS = new Set(['surface', 'lower', 'ocean']);
 const CAR_STYLES = new Set(['supra', 'mustang', 'honda', 'ferrari', 'bugatti', 'classic', 'jeep', 'sedan', 'wagon', 'truck']);
 const CAR_SIZES = new Set(['compact', 'standard', 'large']);
-const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js?v=summon-car-v-1" defer></script>\n    <script src="/multiplayer-play.js?v=window-pursuit-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=license-plate-1" defer></script>';
+const SCRIPTS = '<script src="/socket.io/socket.io.js" defer></script>\n    <script src="/room-control-keys.js?v=summon-car-v-1" defer></script>\n    <script src="/multiplayer-play.js?v=watering-1" defer></script>\n    <script src="/multiplayer-items.js?v=public-item-contact-1" defer></script>\n    <script src="/multiplayer.js?v=license-plate-1" defer></script>';
 
 function cleanedText(value, limit) {
     return typeof value === 'string'
@@ -65,11 +65,13 @@ function normalizeState(value) {
         Math.hypot(...viewPosition.map((axis,index) => axis - position[index])) < 5 ?
         { position: viewPosition, rotation } : null;
 
+    const held = item(value.held);
     return {
         layer: value.layer, position, heading: angle(value.heading),
         crouched: value.crouched === true, moving: value.moving === true,
         driving: Boolean(value.driving === true && car && car.layer === value.layer), car, view,
-        held: NurseryLayout.privateAt(position) ? null : item(value.held)
+        held: NurseryLayout.privateAt(position) ? null : held,
+        waterGun: held?.tool === 'watering' && held.mode === 'gun'
     };
 }
 

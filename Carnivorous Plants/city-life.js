@@ -5,7 +5,8 @@ class CityLife {
         this.residents=new CityResidents(market);
         this.materials={};
         for(const [name,color] of Object.entries({wood:0x885537,iron:0x33444a,brass:0xd4ad57,cloth:0x487477,
-            rubber:0x25333c,cream:0xf1e4c9,red:0xa04741,green:0x42695a,sand:0xb39a6c})) {
+            rubber:0x25333c,cream:0xf1e4c9,red:0xa04741,green:0x42695a,sand:0xb39a6c,
+            sprayer:0x218687,nozzle:0xf39e4f,tank:0x95d2df})) {
             this.materials[name]=new THREE.MeshStandardMaterial({color,roughness:name==='brass'?.35:.80,metalness:name==='brass'?.55:0});
         }
         this.heldTool=null;
@@ -19,6 +20,7 @@ class CityLife {
         this.message=document.createElement('aside');this.message.className='city-notice';this.message.hidden=true;this.message.setAttribute('role','status');
         display.append(this.prompt,this.message);
         this.promptLabel=this.prompt.querySelector('span');this.digProgress=this.prompt.querySelector('progress');
+        this.watering=new CityWatering(this,display);
         this.makeFixtures();
         this.treasure=new OceanTreasure(this);
         this.biting=new BitingHamata(this);
@@ -58,12 +60,20 @@ class CityLife {
         this.board=this.local(boardX,1.55,boardZ+.12);
 
         const shopX=m.shop.x,shopZ=m.shop.z-m.shop.depth/2+1.2;
+        const waterX=shopX+2;
         this.shovelPoint=this.local(shopX,1.38,shopZ);
-        this.box(m.root,'wood',shopX,1.14,shopZ-.19,2.8,2.28,.18);
+        this.wateringPoint=this.local(waterX,1.27,shopZ+.20);
+        this.box(m.root,'wood',shopX+1,1.14,shopZ-.19,4.5,2.28,.18);
         this.shovelRack=this.makeTool('shovel');
         this.shovelRack.model.position.set(shopX,1.15,shopZ+.03);this.shovelRack.model.scale.setScalar(1.36);
         m.root.add(this.shovelRack.model);
-        m.sign('DIGGING SHOVEL · E · 100 COINS',shopX,2.61,shopZ,5.6,'#fff1cb','#263c41');
+        m.sign('DIGGING SHOVEL · 100 COINS',shopX-.25,2.53,shopZ,2.45,'#fff1cb','#263c41');
+        this.box(m.root,'wood',waterX,1.02,shopZ+.27,1.55,.11,.88);
+        const wateringDisplay=this.makeTool('watering').model;
+        wateringDisplay.position.set(waterX,1.27,shopZ+.29);
+        wateringDisplay.rotation.y=-1.75;wateringDisplay.scale.setScalar(1.23);
+        m.root.add(wateringDisplay);
+        m.sign('WATERING TOOL · 50 COINS',waterX+.28,2.53,shopZ,2.45,'#e7f9e5','#245555');
 
         this.bins={
             lower:[this.makeBin(m.root,44,0,-9.5),this.makeBin(m.root,43.9,0,-15.6)],
@@ -85,6 +95,10 @@ class CityLife {
     }
 
     makeTool(kind,details={}) {
+        if(kind==='watering'){
+            const mode=details.mode==='gun'?'gun':'can';
+            return {kind,mode,model:this.watering.model(mode)};
+        }
         const model=new THREE.Group();model.name=kind==='shovel'?'Digging shovel':'Pesticide bottle';
         if(kind==='shovel') {
             this.part(model,'wood',new THREE.CylinderGeometry(.031,.035,1.08,10),0,.0,0);
@@ -100,10 +114,11 @@ class CityLife {
             this.part(model,'iron',new THREE.CylinderGeometry(.063,.063,.048,12),0,.136,0);
             this.box(model,'red',0,.17,-.034,.122,.048,.18);
         }
-        return {kind,...details,model};
+        return {...details,kind,model};
     }
 
     toolName(tool) {
+        if(tool.kind==='watering')return tool.mode==='gun'?'Water gun':'Watering can';
         return tool.kind==='shovel'?'Digging shovel':this.market.catalog[tool.species].name+' pesticide';
     }
 
@@ -111,6 +126,10 @@ class CityLife {
         this.heldTool=tool;this.camera.add(tool.model);tool.model.visible=true;
         if(tool.kind==='shovel') {
             tool.model.position.set(.61,-.32,-1.12);tool.model.rotation.set(.29,.18,-.24);tool.model.scale.setScalar(.58);
+        } else if(tool.kind==='watering'){
+            tool.model.position.set(.48,-.37,-.74);
+            tool.model.rotation.set(tool.mode==='gun'?.08:-.24,-.24,-.13);
+            tool.model.scale.setScalar(1);
         } else {
             tool.model.position.set(.47,-.48,-.85);tool.model.rotation.set(.13,-.15,-.16);tool.model.scale.setScalar(1);
         }
@@ -135,6 +154,8 @@ class CityLife {
         if(tool.kind==='pesticide'){
             this.market.treatmentUses[tool.species]=(this.market.treatmentUses[tool.species]||0)+tool.uses;
             this.disposeTool(tool);this.heldTool=null;this.notice('Pest care','Bottle clipped back onto your belt. Equip it again from Z.');
+        } else if(tool.kind==='watering'){
+            this.notice(this.toolName(tool),'E to use · Y to switch modes · Z to stow');
         } else this.notice('Digging shovel','Z to stow it. Take it to the ocean floor and press E at the buried chest.');
         return true;
     }
@@ -273,6 +294,7 @@ class CityLife {
         if(layer==='ocean')add(this.treasure.target,'chest',this.treasure.prompt(),4.2);
         if(layer==='lower') {
             add(this.shovelPoint,'shovel',this.shovelLabel(),3);
+            add(this.wateringPoint,'watering','E · Buy watering tool · '+this.market.money(this.market.price(5000)),3);
             add(this.board,'board','E · Daily jobs');
             const bid=this.auction?.bids.at(-1);
             const label=this.auction?'E · Auction '+this.auction.bids.length+'/5'+(bid?' · '+bid.visitor+' bids '+this.market.money(bid.amount):''):
@@ -310,8 +332,9 @@ class CityLife {
     }
 
     interact(layer) {
-        if(layer==='surface'&&this.neighborhood?.streets.silentInteract())return true;
         const target=this.target(layer),m=this.market;
+        if(target?.kind!=='trash'&&this.watering.use(layer))return true;
+        if(layer==='surface'&&this.neighborhood?.streets.silentInteract())return true;
         if(!target)return false;
         switch(target.kind) {
             case 'gate':
@@ -320,6 +343,7 @@ class CityLife {
                 else this.surface.gateOpen=!this.surface.gateOpen;
                 break;
             case 'shovel': this.shovelAction();break;
+            case 'watering': this.watering.buy();break;
             case 'auction': this.auctionAction();break;
             case 'visitor': this.talk(target.data);break;
             case 'board': this.visitBoard();break;
@@ -366,12 +390,15 @@ class CityLife {
         this.residents.update(dt,now,this.auction,(appointment,person)=>this.bid(appointment,person),this.neighborhood?.driving.parkedLowerBox);
         this.treasure.update(dt);
         this.biting.update(now);
+        this.watering.update(layer,now);
         const target=layer&&this.target(layer);
-        this.prompt.hidden=!target;this.message.hidden=now>=this.noticeUntil;
-        const progress=target?.kind==='chest'&&this.treasure.state==='buried';
+        const tool=locked&&layer&&this.watering.tool&&!this.neighborhood.driving.driving&&!this.neighborhood.pets.mounted&&target?.kind!=='trash'?this.watering.tool:null;
+        const label=tool?(tool.mode==='gun'?'E · Spray · Y · Watering can':'E · Water · Y · Water gun'):target?.label;
+        this.prompt.hidden=!label;this.message.hidden=now>=this.noticeUntil;
+        const progress=!tool&&target?.kind==='chest'&&this.treasure.state==='buried';
         this.digProgress.hidden=!progress;
         if(progress)this.digProgress.value=this.treasure.digs/this.treasure.required;
-        if(target&&this.promptLabel.textContent!==target.label)this.promptLabel.textContent=target.label;
+        if(label&&this.promptLabel.textContent!==label)this.promptLabel.textContent=label;
     }
 
     shiftTime(elapsed) {
@@ -387,7 +414,7 @@ class CityLife {
         const tool=this.heldTool,auction=this.auction;
         return {gate:this.surface.gateOpen,gateAngle:this.surface.gateAngle,chest:this.treasure.snapshot(),
             neighborhood:this.neighborhood?.snapshot(save),
-            shovelOnRack:this.shovelOnRack,tool:tool?{kind:tool.kind,species:tool.species,uses:tool.uses}:null,
+            shovelOnRack:this.shovelOnRack,tool:tool?{kind:tool.kind,species:tool.species,uses:tool.uses,mode:tool.mode}:null,
             missions:this.missions,auctionResult:this.auctionResult,
             visitors:this.residents.visitors.map(person=>({day:person.fulfilledDay,position:person.root.position.toArray(),
                 rotation:person.root.rotation.y,next:person.next,pause:person.pause-now})),

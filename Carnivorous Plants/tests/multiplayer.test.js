@@ -283,6 +283,59 @@ test('shared actions use room membership, proximity, and host permissions', asyn
     assert.equal((await request(later,'room:create',{nickname:'Visitor'})).admin,false);
 });
 
+test('only a nearby player with the water gun can splash someone in the room', async t => {
+    const {server,io}=createGameServer();
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const url='http://127.0.0.1:'+server.address().port;
+    const shooter=client(url,{transports:['websocket'],reconnection:false});
+    const recipient=client(url,{transports:['websocket'],reconnection:false});
+    t.after(async()=>{
+        shooter.disconnect();
+        recipient.disconnect();
+        await io.close();
+    });
+    await Promise.all([receive(shooter,'connect'),receive(recipient,'connect')]);
+    const {room}=await request(shooter,'room:create',{nickname:'Rowan'});
+    await request(recipient,'room:join',{code:room.code,nickname:'Casey'});
+    let received=0;
+    recipient.on('room:splash',()=>received++);
+    async function place(player,observer,layer,position,held) {
+        const update=receive(observer,'player:update');
+        player.emit('player:update',{layer,position,heading:0,held});
+        return (await update).state;
+    }
+    const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const aim={target:recipient.id};
+    const tool={kind:'tool',tool:'watering',mode:'can'};
+    await place(shooter,recipient,'surface',[0,0,0],tool);
+    await place(recipient,shooter,'surface',[0,0,7]);
+    shooter.emit('room:splash',aim);
+    await pause(60);
+    assert.equal(received,0);
+
+    tool.mode='gun';
+    assert.equal((await place(shooter,recipient,'surface',[0,0,0],tool)).held.mode,'gun');
+    await place(recipient,shooter,'surface',[0,0,50]);
+    shooter.emit('room:splash',aim);
+    await pause(60);
+    assert.equal(received,0);
+
+    await place(recipient,shooter,'ocean',[0,0,7]);
+    shooter.emit('room:splash',aim);
+    await pause(60);
+    assert.equal(received,0);
+
+    await place(recipient,shooter,'surface',[0,0,7]);
+    const splash=receive(recipient,'room:splash');
+    shooter.emit('room:splash',aim);
+    assert.deepEqual(await splash,{attacker:shooter.id,target:recipient.id,layer:'surface',
+        from:[0,1.42,0],at:[0,1.42,7]});
+    shooter.emit('room:splash',aim);
+    await pause(60);
+    assert.equal(received,1);
+});
+
 test('room placements keep their form and enforce ownership across gifts and reconnects', async t => {
     const { server, io } = createGameServer();
     server.listen(0, '127.0.0.1');

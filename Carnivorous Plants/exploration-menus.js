@@ -68,7 +68,10 @@ class ExplorationMenus {
                 } else if(event.code==='Tab')this.wrapHelpFocus(event);
                 return;
             }
-            if(event.code==='KeyY'&&this.trunk?.handleKey(event))return;
+            if(event.code==='KeyY'){
+                const useTool=!this.blocking&&this.watering?.tool&&!this.watering.city.neighborhood.driving.driving;
+                if(!useTool&&this.trunk?.handleKey(event))return;
+            }
             if(event.code==='KeyZ'&&!event.repeat&&!this.blocking&&(this.encounters?.stow()||this.airport?.stowSuitcase())){
                 event.preventDefault();event.stopImmediatePropagation();return;
             }

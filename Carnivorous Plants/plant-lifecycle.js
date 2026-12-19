@@ -165,7 +165,7 @@ class PlantLifecycle {
     }
 
     update(now=performance.now()) {
-        const dt=Math.max(0,(now-this.lastUpdate)/1000);this.lastUpdate=now;
+        const previous=this.lastUpdate,dt=Math.max(0,(now-previous)/1000);this.lastUpdate=now;
         const clock=this.atmosphere.stateAt((now-this.atmosphere.startedAt)/1000);
         const appearance=now>=this.nextAppearanceAt;
         if(appearance)this.nextAppearanceAt=now+600;
@@ -197,12 +197,13 @@ class PlantLifecycle {
                 this.tint(plant,dormant?1:0);
             }
             let inNursery=false;
+            const growthSeconds=(dt+this.garden.wateredMillis(state,previous,now)/10000)*state.growthRate;
             if(plant.userData.owned) {
                 const position=plant.getWorldPosition(new THREE.Vector3()).sub(this.market.root.position);
                 inNursery=position.y<10&&position.y>-.5&&this.market.isNurseryPosition(position);
                 if(inNursery) {
                     plant.userData.nurserySeconds=(plant.userData.nurserySeconds||0)+dt;
-                    plant.userData.nurseryGrowthSeconds=(plant.userData.nurseryGrowthSeconds||0)+dt*state.growthRate;
+                    plant.userData.nurseryGrowthSeconds=(plant.userData.nurseryGrowthSeconds||0)+growthSeconds;
                     if(plant.userData.lifeStage==='adult')plant.userData.adultNurserySeconds=(plant.userData.adultNurserySeconds||0)+dt;
                 }
                 // Adults continue replacing old leaves, without enlarging the
@@ -221,7 +222,7 @@ class PlantLifecycle {
             this.reproduce(plant,dt,now);
             // Adults replace foliage too; the forest must not run out of living
             // pitchers after its first generation ages. Nursery stock grows faster.
-            state.naturalSeconds=(state.naturalSeconds||0)+(inNursery?0:dt*state.growthRate);
+            state.naturalSeconds=(state.naturalSeconds||0)+(inNursery?0:growthSeconds);
             if(state.naturalSeconds>=90&&plant.userData.lifeStage==='adult') {
                 state.naturalSeconds%=90;
                 const bud=this.garden.newGrowthBud(state,state.next++);

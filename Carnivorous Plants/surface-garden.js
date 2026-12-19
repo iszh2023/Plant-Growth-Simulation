@@ -775,6 +775,11 @@ class SurfaceGarden {
         u.giantScale=1;plant.scale.setScalar(base);
     }
 
+    wateredMillis(state,from,until) {
+        const boost=state.waterBoost;
+        return boost?Math.max(0,Math.min(until,boost.until)-Math.max(from,boost.from)):0;
+    }
+
     updatePlantGrowth(now) {
         const smooth = (value, from, to) => {
             const t = THREE.MathUtils.clamp((value - from) / (to - from), 0, 1);
@@ -791,7 +796,9 @@ class SurfaceGarden {
             const stage=state.plant.userData.propagationStage;
             const rate=stage&&stage!=='growing'?(stage==='cloning'?.6:stage==='acclimating'?.5:0):state.growthRate===undefined?1:state.growthRate;
             const elapsedMs=Math.max(0,now-state.lastGrowthAt);
-            state.startedAt += elapsedMs*(1-rate)-boostedMs*7*rate;
+            const wateredMs=this.wateredMillis(state,state.lastGrowthAt,now);
+            const wateredAndFed=this.wateredMillis(state,Math.max(state.lastGrowthAt,state.boostStartedAt),Math.min(now,state.boostUntil));
+            state.startedAt += elapsedMs*(1-rate)-(boostedMs*7+wateredMs*.1+wateredAndFed*.7)*rate;
             state.lastGrowthAt = now;
             const age = (now - state.startedAt) / 1000;
             if(state.seedling) {

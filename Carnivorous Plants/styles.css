@@ -1777,6 +1777,31 @@ body:not(.game-active) {
 .city-notice {bottom: 150px; border-color: #e8ca89; color: #fff3d3;}
 .city-interaction[hidden],.city-notice[hidden],.city-interaction progress[hidden] {display:none;}
 .city-interaction progress {display: block; margin: 8px auto 2px; width: min(100%, 216px); height: 10px; accent-color: #f1c471;}
+.water-splash {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    overflow: hidden;
+    pointer-events: none;
+    backdrop-filter: blur(5px);
+    background: radial-gradient(ellipse, #d8f5ff10 18%, #569bbf45 100%);
+}
+.water-splash[hidden] { display: none; }
+.water-splash i {
+    position: absolute;
+    border-radius: 63% 45% 54% 48%;
+    background: radial-gradient(ellipse at 29% 25%, #f5ffffde 2%, #c4eaff7a 19%, #75bad427 47%, #1d5c845e 87%);
+    box-shadow: inset 1px 1px 2px #f0ffff82, 1px 3px 4px #06253175;
+    animation: water-droplet 5s ease-in forwards;
+}
+@keyframes water-droplet {
+    0% { transform: rotate(-15deg); }
+    75% { opacity: .85; }
+    100% { transform: translateY(20px) rotate(-15deg); opacity: .15; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .water-splash i { animation: none; }
+}
 .plant-storage-panel .backpack-count {color: #f0c980; font-weight: 700;}
 @media(min-width: 681px) and (max-width: 1050px) {
     .city-start-actions {grid-template-columns: 1fr;}
